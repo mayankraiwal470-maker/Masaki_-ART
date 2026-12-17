@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#315e58"><meta name="description" content="Learn drawing and painting with your personal art teacher.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Artist Academy — Your Personal Art Teacher</title>
+<style>
+:root{--ink:#20312e;--muted:#64736e;--paper:#f5f7f4;--card:#fff;--green:#315e58;--mint:#e7f0eb;--line:#dce6df;--gold:#e6bd71;--rose:#f6e7df;--shadow:0 12px 32px #183b2a12}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;font-weight:700;background:var(--green);color:white}button:disabled{opacity:.55;cursor:wait}.secondary{background:var(--mint);color:var(--green)}.wrap{max-width:1120px;margin:auto;padding:20px}.hero{background:var(--green);color:white;padding:34px max(22px,calc((100vw - 1060px)/2));}.brand{font-weight:900;letter-spacing:.12em;font-size:13px;color:#f2d69c}.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.05;margin:15px 0 10px}.hero p{max-width:650px;color:#e3eee8;margin:0}.hero-row{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin:18px 0;box-shadow:var(--shadow)}.section-title{margin:0 0 5px;font-size:23px}.muted,.hint{color:var(--muted);font-size:14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}.field label{font-weight:750;font-size:14px}.field input,.field select,.field textarea{width:100%;border:1px solid #cbd8d0;border-radius:11px;padding:11px;background:#fff;color:var(--ink)}.field textarea{min-height:84px;resize:vertical}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.preview{display:none;max-width:100%;max-height:340px;object-fit:contain;border-radius:14px;border:1px solid var(--line);margin-top:12px;background:#f8faf8}.notice{background:#fff7e8;border:1px solid #f0dfba;padding:12px 14px;border-radius:12px;color:#66502a;font-size:14px}.result{display:none}.result.show{display:block}.palette{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.swatch{width:94px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:white;font-size:12px}.swatch i{display:block;height:42px}.swatch span{display:block;padding:5px}.steps{counter-reset:step;display:grid;gap:10px}.step{counter-increment:step;border:1px solid var(--line);border-radius:13px;padding:13px 14px 13px 48px;position:relative;background:#fff}.step:before{content:counter(step);position:absolute;left:13px;top:13px;width:25px;height:25px;border-radius:50%;background:var(--mint);color:var(--green);display:grid;place-items:center;font-weight:850}.checklist label{display:flex;gap:9px;padding:7px 0;align-items:flex-start}.feedback{white-space:pre-wrap;background:#f7faf7;border:1px solid var(--line);padding:15px;border-radius:13px;margin-top:12px}.library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lesson{border:1px solid var(--line);border-radius:13px;padding:14px;background:#fbfdfb}.lesson h3{margin:0 0 5px;font-size:16px}.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--mint);padding:9px 13px;border-radius:12px;font-size:13px}.stat b{display:block;font-size:19px;color:var(--green)}.bar{height:9px;background:#e8eee9;border-radius:20px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:var(--green);transition:width .2s}footer{text-align:center;padding:25px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.grid,.library{grid-template-columns:1fr}.wrap{padding:12px}.card{padding:15px}.hero{padding:25px 18px}}
+@media print{header,.no-print,footer{display:none!important}.card{box-shadow:none;border:0}.result{display:block!important}body{background:white}}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="hero-row"><div class="brand">✦ ARTIST ACADEMY</div><div class="row"><label for="language" style="font-size:13px">Language</label><select id="language" aria-label="Language" style="padding:7px;border-radius:9px"><option value="en">English</option><option value="hi">हिन्दी</option></select></div></div>
+ <h1 data-en="Turn your reference photo into an art lesson." data-hi="अपनी रेफरेंस फोटो से आर्ट लेसन सीखें।">Turn your reference photo into an art lesson.</h1>
+ <p data-en="A calm, step-by-step studio for sketching, watercolor, color mixing, portraits, and shading." data-hi="Sketching, watercolor, color mixing और shading सीखने के लिए आपका step-by-step आर्ट स्टूडियो।">A calm, step-by-step studio for sketching, watercolor, color mixing, portraits, and shading.</p>
+</header>
+<main class="wrap">
+<section class="card">
+ <div class="hero-row"><div><h2 class="section-title" data-en="Create your personal lesson" data-hi="अपना पर्सनल लेसन बनाएँ">Create your personal lesson</h2><p class="muted" data-en="Choose your medium and upload a reference image." data-hi="अपना medium चुनें और reference image upload करें।">Choose your medium and upload a reference image.</p></div><div class="stats"><div class="stat"><b id="completed">0</b><span data-en="Lessons completed" data-hi="पूरे हुए लेसन">Lessons completed</span></div></div></div>
+ <div class="grid">
+  <div>
+   <div class="field"><label for="artist" data-en="Your name (optional)" data-hi="आपका नाम (ज़रूरी नहीं)">Your name (optional)</label><input id="artist" placeholder="Artist"></div>
+   <div class="field"><label for="medium" data-en="Art medium" data-hi="आर्ट medium">Art medium</label><select id="medium"><option value="watercolor">Watercolor painting</option><option value="pencil sketch">Pencil sketch</option><option value="pen / line art">Pen / line art</option><option value="colored pencil">Colored pencil</option><option value="acrylic painting">Acrylic painting</option></select></div>
+   <div class="field"><label for="level" data-en="Your experience" data-hi="आपका अनुभव">Your experience</label><select id="level"><option>Beginner</option><option>Some practice</option><option>Intermediate</option></select></div>
+   <div class="field"><label for="goal" data-en="What would you like to focus on? (optional)" data-hi="आप किस चीज़ पर ध्यान देना चाहते हैं? (ज़रूरी नहीं)">What would you like to focus on? (optional)</label><textarea id="goal" placeholder="e.g. proportions, shadows, clouds, color mixing"></textarea></div>
+  </div>
+  <div>
+   <div class="field"><label for="photo" data-en="Upload reference photo" data-hi="Reference photo upload करें">Upload reference photo</label><input id="photo" type="file" accept="image/*"></div>
+   <img id="preview" class="preview" alt="Your uploaded reference preview">
+   <p class="hint" data-en="Your image is sent to your app server only when you request AI lesson or feedback. Keep uploads appropriate and use images you have permission to use." data-hi="AI lesson या feedback माँगने पर ही image आपके app server को भेजी जाती है। ऐसी image इस्तेमाल करें जिसे उपयोग करने की अनुमति हो।">Your image is sent to your app server only when you request AI lesson or feedback. Keep uploads appropriate and use images you have permission to use.</p>
+  </div>
+ </div>
+ <div class="row no-print"><button id="make" data-en="Create my step-by-step lesson" data-hi="मेरा step-by-step लेसन बनाएँ">Create my step-by-step lesson</button><button class="secondary" id="reset" data-en="Reset" data-hi="रीसेट">Reset</button></div>
+ <p id="status" class="muted" role="status" aria-live="polite"></p>
+</section>
+
+<section id="lessonCard" class="card result">
+ <div class="hero-row"><div><div class="brand" style="color:var(--green)" data-en="YOUR ART PLAN" data-hi="आपका आर्ट प्लान">YOUR ART PLAN</div><h2 id="lessonTitle" class="section-title">Your art lesson</h2><p id="observation" class="muted"></p></div><div class="row no-print"><button class="secondary" id="speak" data-en="🔊 Read aloud" data-hi="🔊 आवाज़ में सुनें">🔊 Read aloud</button><button class="secondary" id="stopSpeak" data-en="Stop" data-hi="रोकें">Stop</button><button class="secondary" id="print" data-en="Print / Save PDF" data-hi="Print / PDF सेव करें">Print / Save PDF</button></div></div>
+ <h3 data-en="Suggested color palette" data-hi="सुझाए गए रंग">Suggested color palette</h3><div id="palette" class="palette"></div>
+ <h3 data-en="Step-by-step process" data-hi="Step-by-step तरीका">Step-by-step process</h3><div id="steps" class="steps"></div>
+ <h3 data-en="Your practice task" data-hi="आज का अभ्यास">Your practice task</h3><p id="practice"></p>
+ <h3 data-en="Teacher's tips" data-hi="टीचर के सुझाव">Teacher's tips</h3><ul id="tips"></ul>
+ <div class="notice" id="aiNote"></div>
+ <div class="row no-print" style="margin-top:14px"><button id="markDone" data-en="✓ Mark lesson complete" data-hi="✓ लेसन पूरा करें">✓ Mark lesson complete</button></div>
+</section>
+
+<section class="card">
+ <h2 class="section-title" data-en="Artwork feedback" data-hi="Artwork पर feedback">Artwork feedback</h2>
+ <p class="muted" data-en="Upload a photo of your own practice and get constructive suggestions when AI is configured." data-hi="अपनी practice की फोटो upload करें और AI configured होने पर उपयोगी सुझाव पाएँ।">Upload a photo of your own practice and get constructive suggestions when AI is configured.</p>
+ <div class="field"><label for="artwork" data-en="Your artwork photo" data-hi="आपकी artwork की फोटो">Your artwork photo</label><input type="file" id="artwork" accept="image/*"></div>
+ <div class="field"><label for="note" data-en="What did you try? (optional)" data-hi="आपने क्या कोशिश की? (ज़रूरी नहीं)">What did you try? (optional)</label><textarea id="note"></textarea></div>
+ <div class="row no-print"><button id="getFeedback" data-en="Get artwork feedback" data-hi="Artwork feedback लें">Get artwork feedback</button></div>
+ <div id="feedbackStatus" class="muted" role="status" aria-live="polite"></div><div id="feedback" class="feedback" hidden></div>
+ <div class="checklist"><h3 data-en="Self-review checklist" data-hi="खुद जाँचने की checklist">Self-review checklist</h3>
+  <label><input type="checkbox"> <span data-en="Are the main shapes and proportions clear?" data-hi="क्या मुख्य shapes और proportions साफ़ हैं?">Are the main shapes and proportions clear?</span></label>
+  <label><input type="checkbox"> <span data-en="Is the light direction consistent?" data-hi="क्या light एक ही दिशा से आ रही है?">Is the light direction consistent?</span></label>
+  <label><input type="checkbox"> <span data-en="Did I keep edges and details intentional?" data-hi="क्या edges और details सोच-समझकर बनाए हैं?">Did I keep edges and details intentional?</span></label>
+  <label><input type="checkbox"> <span data-en="What is one thing I want to improve next time?" data-hi="अगली बार मैं एक चीज़ क्या बेहतर करूँगा?">What is one thing I want to improve next time?</span></label>
+ </div>
+</section>
+
+<section class="card">
+ <h2 class="section-title" data-en="Quick art learning library" data-hi="जल्दी सीखने वाली Art Library">Quick art learning library</h2>
+ <div class="library">
+  <article class="lesson"><h3>✏️ <span data-en="Sketching basics" data-hi="Sketching की बुनियाद">Sketching basics</span></h3><p data-en="See the subject as large simple shapes first. Draw light guidelines, check proportions, and add details last." data-hi="पहले subject को बड़ी simple shapes में देखो। हल्की guidelines बनाओ, proportions जाँचो और details आखिर में जोड़ो।">See the subject as large simple shapes first. Draw light guidelines, check proportions, and add details last.</p></article>
+  <article class="lesson"><h3>💧 <span data-en="Watercolor control" data-hi="Watercolor पर control">Watercolor control</span></h3><p data-en="More water lets pigment flow; less water creates stronger marks. Test mixes on scrap paper first." data-hi="ज़्यादा पानी से रंग फैलता है; कम पानी से गहरा stroke बनता है। पहले scrap paper पर test करो।">More water lets pigment flow; less water creates stronger marks. Test mixes on scrap paper first.</p></article>
+  <article class="lesson"><h3>🌈 <span data-en="Color mixing" data-hi="रंग मिलाना">Color mixing</span></h3><p data-en="Make small test swatches before mixing a large batch. Notice warm and cool versions of a color." data-hi="ज़्यादा रंग मिलाने से पहले छोटे swatches बनाओ। एक ही रंग के warm और cool रूप पहचानो।">Make small test swatches before mixing a large batch. Notice warm and cool versions of a color.</p></article>
+  <article class="lesson"><h3>🌗 <span data-en="Light and shadow" data-hi="Light और shadow">Light and shadow</span></h3><p data-en="Choose one light direction. Keep lit planes lighter and turned-away planes darker. Build shadows gradually." data-hi="एक light direction चुनो। रोशनी वाली सतह हल्की और दूसरी तरफ़ वाली सतह गहरी रखो। Shadow धीरे-धीरे बनाओ।">Choose one light direction. Keep lit planes lighter and turned-away planes darker. Build shadows gradually.</p></article>
+ </div>
+</section>
+<footer>Artist Academy · Learn, practice, and grow your art skills.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let lang='en', referenceData='', artworkData='';
+const text=(en,hi)=>lang==='hi'?hi:en;
+function applyLanguage(){lang=$('language').value;document.documentElement.lang=lang;document.querySelectorAll('[data-en]').forEach(el=>{const value=el.dataset[lang];if(value!==undefined)el.textContent=value;});}
+$('language').addEventListener('change',applyLanguage);
+function readImage(file){return new Promise((resolve,reject)=>{if(!file)return resolve('');if(!file.type.startsWith('image/'))return reject(new Error(text('Please select an image file.','कृपया image file चुनें।')));if(file.size>8*1024*1024)return reject(new Error(text('Image must be smaller than 8 MB.','Image 8 MB से छोटी होनी चाहिए।')));const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read image.'));reader.readAsDataURL(file);});}
+$('photo').addEventListener('change',async e=>{try{referenceData=await readImage(e.target.files[0]);$('preview').src=referenceData;$('preview').style.display=referenceData?'block':'none';}catch(err){$('status').textContent=err.message;e.target.value='';}});
+$('artwork').addEventListener('change',async e=>{try{artworkData=await readImage(e.target.files[0]);}catch(err){$('feedbackStatus').textContent=err.message;e.target.value='';}});
+function fallbackLesson(){const m=$('medium').value, level=$('level').value, goal=$('goal').value.trim();const hi=lang==='hi';
+const dict=hi?{
+ title:`${m} के साथ आपका Art Lesson`,observation:'यह गाइड आपकी चुनी हुई art medium और practice level के आधार पर बनाई गई है। AI image analysis चालू नहीं है, इसलिए फोटो की वस्तुओं का अनुमान नहीं लगाया गया है।',
+ palette:['हल्का base रंग','मिड-टोन','गहरा shadow रंग','highlight रंग'],
+ steps:['Reference को ध्यान से देखो और बड़े shapes हल्के हाथ से बनाओ।','मुख्य आकारों की ऊँचाई, चौड़ाई और जगह जाँचो।','बड़े रंग या value areas से शुरुआत करो; छोटे details अभी छोड़ दो।','मीडियम टोन और shadows धीरे-धीरे जोड़ो।','आखिर में edges, highlights और छोटे details सुधारो।'],
+ practice:`10–15 मिनट का अभ्यास: एक छोटा हिस्सा चुनो और उसे तीन stages में बनाओ—basic shapes, mid-tones, details. Focus: ${goal||'proportions और साफ़ shapes'}.`,
+ tips:['शुरुआत हल्के हाथ से करो।','हर कुछ मिनट बाद काम को थोड़ा दूर से देखो।','एक बार में एक ही चीज़ सुधारो।']
+}:{
+ title:`Your ${m} art lesson`,observation:'This guide is based on your selected medium and practice level. AI image analysis is not enabled, so it does not guess what objects are in your photo.',
+ palette:['Light base color','Mid-tone','Deep shadow','Highlight'],
+ steps:['Observe your reference and lightly map the largest shapes.','Check the height, width, and placement of the main forms.','Start with large color or value areas; leave tiny details for later.','Build mid-tones and shadows gradually.','Refine edges, highlights, and small details at the end.'],
+ practice:`10–15 minute exercise: choose one small area and build it in three passes—basic shapes, mid-tones, details. Focus: ${goal||'proportions and clear shapes'}.`,
+ tips:['Begin with a light touch.','Step back every few minutes to check the whole composition.','Improve one thing at a time.']
+};return {title:dict.title,observation:dict.observation,palette:dict.palette,steps:dict.steps,practice:dict.practice,tips:dict.tips};}
+function renderLesson(data,ai){$('lessonTitle').textContent=data.title||text('Your art lesson','आपका आर्ट लेसन');$('observation').textContent=data.observation||'';$('palette').replaceChildren();(data.palette||[]).forEach((name,i)=>{const colors=['#e9c7a5','#b9c9bb','#526b60','#f3e7c9','#a7b9cf'];const el=document.createElement('div');el.className='swatch';const chip=document.createElement('i');chip.style.background=colors[i%colors.length];const label=document.createElement('span');label.textContent=name;el.append(chip,label);$('palette').append(el);});$('steps').replaceChildren();(data.steps||[]).forEach(s=>{const el=document.createElement('div');el.className='step';el.textContent=s;$('steps').append(el);});$('practice').textContent=data.practice||'';$('tips').replaceChildren();(data.tips||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;$('tips').append(li);});$('aiNote').textContent=ai?text('AI analyzed your uploaded reference image.','AI ने आपकी upload की गई reference image का विश्लेषण किया।'):text('Guided lesson mode: configure an API key on the server to enable image-aware AI analysis.','Guided lesson mode: फोटो देखकर AI analysis चालू करने के लिए server पर API key सेट करनी होगी।');$('lessonCard').classList.add('show');$('lessonCard').scrollIntoView({behavior:'smooth',block:'start'});}
+$('make').onclick=async()=>{if(!referenceData){$('status').textContent=text('Please upload a reference photo first.','पहले reference photo upload करें।');return;}const btn=$('make');btn.disabled=true;$('status').textContent=text('Preparing your lesson…','आपका लेसन तैयार हो रहा है…');let lesson=fallbackLesson(),ai=false;try{const response=await fetch('/api/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:referenceData,language:lang,medium:$('medium').value,level:$('level').value,goal:$('goal').value})});const data=await response.json();if(data.lesson){lesson=data.lesson;ai=!!data.ai;}if(data.message)$('status').textContent=data.message;if(data.error)throw new Error(data.error);}catch(err){$('status').textContent=text('Using the built-in guide. ','Built-in guide इस्तेमाल हो रही है। ')+err.message;}renderLesson(lesson,ai);btn.disabled=false;};
+$('markDone').onclick=()=>{let n=Number(localStorage.getItem('aa-completed')||0)+1;localStorage.setItem('aa-completed',String(n));$('completed').textContent=n;$('markDone').textContent=text('✓ Completed!','✓ पूरा हुआ!');$('markDone').disabled=true;};
+$('completed').textContent=localStorage.getItem('aa-completed')||'0';
+function lessonSpeech(){return [$('lessonTitle').textContent,$('observation').textContent,...Array.from($('steps').children).map(x=>x.textContent),$('practice').textContent,...Array.from($('tips').children).map(x=>x.textContent)].join('. ');}
+$('speak').onclick=()=>{if(!('speechSynthesis'in window)){ $('status').textContent=text('Text-to-speech is not supported in this browser.','इस browser में आवाज़ की सुविधा उपलब्ध नहीं है।');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lessonSpeech());u.lang=lang==='hi'?'hi-IN':'en-US';speechSynthesis.speak(u);};
+$('stopSpeak').onclick=()=>{if('speechSynthesis'in window)speechSynthesis.cancel();};
+$('print').onclick=()=>window.print();
+$('getFeedback').onclick=async()=>{if(!artworkData){$('feedbackStatus').textContent=text('Upload your artwork photo first.','पहले अपनी artwork की फोटो upload करें।');return;}const btn=$('getFeedback');btn.disabled=true;$('feedbackStatus').textContent=text('Reviewing your practice…','आपकी practice देखी जा रही है…');try{const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:artworkData,language:lang,medium:$('medium').value,note:$('note').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Feedback unavailable');$('feedback').textContent=d.feedback||d.message||text('No feedback returned.','Feedback नहीं मिला।');$('feedback').hidden=false;$('feedbackStatus').textContent=d.ai?text('AI feedback is ready.','AI feedback तैयार है।'):text('Self-review mode: AI is not configured yet.','Self-review mode: AI अभी configure नहीं है।');}catch(e){$('feedbackStatus').textContent=e.message;}btn.disabled=false;};
+$('reset').onclick=()=>{ $('photo').value='';$('preview').removeAttribute('src');$('preview').style.display='none';referenceData='';$('goal').value='';$('artist').value='';$('lessonCard').classList.remove('show');$('status').textContent='';$('markDone').disabled=false;$('markDone').textContent=text('✓ Mark lesson complete','✓ लेसन पूरा करें');};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+applyLanguage();
+</script>
+</body></html>

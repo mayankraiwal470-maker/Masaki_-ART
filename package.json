@@ -1,0 +1,17 @@
+{
+  "name": "artist-academy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A bilingual art-learning studio with photo-guided lessons, practice feedback, and voice reading.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
