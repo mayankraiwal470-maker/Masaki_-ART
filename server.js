@@ -136,6 +136,18 @@ async function askOpenAI(instructions, input) {
   return outputText || "Sorry, I could not prepare a response. Please try again.";
 }
 
+// Public browser configuration for Supabase Auth. The anon key is designed for browser use.
+app.get("/api/config", (_req, res) => {
+  const supabaseUrl = process.env.SUPABASE_URL || "";
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
+  res.set("Cache-Control", "no-store");
+  res.json({
+    ok: Boolean(supabaseUrl && supabaseAnonKey),
+    supabaseUrl,
+    supabaseAnonKey,
+  });
+});
+
 // Basic status check.
 app.get("/api/health", (_req, res) => {
   res.json({

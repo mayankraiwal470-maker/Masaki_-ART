@@ -161,9 +161,7 @@ $('getFeedback').onclick=async()=>{if(!artworkData){$('feedbackStatus').textCont
 $('reset').onclick=()=>{ $('photo').value='';$('preview').removeAttribute('src');$('preview').style.display='none';referenceData='';$('goal').value='';$('artist').value='';$('lessonCard').classList.remove('show');$('status').textContent='';$('markDone').disabled=false;$('markDone').textContent=text('✓ Mark lesson complete','✓ लेसन पूरा करें');};
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 
-// Supabase Auth setup. Replace these two public project values with your own.
-const SUPABASE_URL = "YOUR_SUPABASE_URL";
-const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+// Load Supabase settings from the server so the browser does not contain placeholders.
 let authClient = null;
 let currentAccessToken = "";
 function setAuthMessage(message){ $('authStatus').textContent=message||''; }
@@ -171,42 +169,74 @@ function showSignedIn(user){
  $('authCard').hidden=!!user; $('academyApp').hidden=!user;
  if(user){ $('artist').value=user.user_metadata?.full_name||user.email||''; }
 }
-if(window.supabase && SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY') {
- authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- // Attach the current Supabase access token to protected app API requests.
- const nativeFetch=window.fetch.bind(window);
- window.fetch=(resource,options={})=>{
-   const url=typeof resource==='string'?resource:(resource?.url||'');
-   if(url.startsWith('/api/lesson')||url.startsWith('/api/feedback')||url.startsWith('/api/owner/')){
-     const headers=new Headers(options.headers||{}); if(currentAccessToken)headers.set('Authorization','Bearer '+currentAccessToken);
-     options={...options,headers};
+
+async function initializeAuth(){
+ const signIn=$('signInBtn'), signUp=$('signUpBtn');
+ signIn.disabled=true; signUp.disabled=true;
+ setAuthMessage('Connecting to secure sign-in…');
+ try{
+   const configResponse=await fetch('/api/config',{cache:'no-store'});
+   const config=await configResponse.json();
+   if(!configResponse.ok || !config.ok || !config.supabaseUrl || !config.supabaseAnonKey){
+     throw new Error('Supabase is not configured on the Render server. Add SUPABASE_URL and SUPABASE_ANON_KEY in Render Environment.');
    }
-   return nativeFetch(resource,options);
- };
- authClient.auth.onAuthStateChange((_event,session)=>{
-   currentAccessToken=session?.access_token||''; showSignedIn(session?.user||null);
-   if(session?.user) checkOwner(); else $('ownerPanel').hidden=true;
- });
- authClient.auth.getSession().then(({data,error})=>{
-   if(error){setAuthMessage(error.message);return;}
-   currentAccessToken=data.session?.access_token||''; showSignedIn(data.session?.user||null);
+   if(!window.supabase || !window.supabase.createClient){
+     throw new Error('Supabase library did not load. Please refresh the page and try again.');
+   }
+   authClient=window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey);
+
+   // Add the signed-in user's token to protected API requests.
+   const nativeFetch=window.fetch.bind(window);
+   window.fetch=(resource,options={})=>{
+     const url=typeof resource==='string'?resource:(resource?.url||'');
+     if(url.startsWith('/api/lesson')||url.startsWith('/api/feedback')||url.startsWith('/api/owner/')){
+       const headers=new Headers(options.headers||{});
+       if(currentAccessToken) headers.set('Authorization','Bearer '+currentAccessToken);
+       options={...options,headers};
+     }
+     return nativeFetch(resource,options);
+   };
+
+   authClient.auth.onAuthStateChange((_event,session)=>{
+     currentAccessToken=session?.access_token||'';
+     showSignedIn(session?.user||null);
+     if(session?.user) checkOwner(); else $('ownerPanel').hidden=true;
+   });
+   const {data,error}=await authClient.auth.getSession();
+   if(error) throw error;
+   currentAccessToken=data.session?.access_token||'';
+   showSignedIn(data.session?.user||null);
    if(data.session?.user) checkOwner();
- });
- $('signInBtn').onclick=async()=>{
+
+   signIn.disabled=false; signUp.disabled=false;
+   setAuthMessage('Ready. Enter your email and password to log in.');
+ }catch(error){
+   showSignedIn(null);
+   setAuthMessage(error.message||'Could not connect to sign-in.');
+   signIn.disabled=true; signUp.disabled=true;
+   return;
+ }
+
+ signIn.onclick=async()=>{
    const email=$('authEmail').value.trim(),password=$('authPassword').value;
    if(!email||!password){setAuthMessage('Enter your email address and password.');return;}
-   $('signInBtn').disabled=true;setAuthMessage('Signing in…');
-   const {error}=await authClient.auth.signInWithPassword({email,password});
-   setAuthMessage(error?error.message:'Login successful.');$('signInBtn').disabled=false;
+   signIn.disabled=true;setAuthMessage('Signing in…');
+   try{
+     const {error}=await authClient.auth.signInWithPassword({email,password});
+     setAuthMessage(error?error.message:'Login successful.');
+   }catch(error){setAuthMessage(error.message||'Login failed.');}
+   finally{signIn.disabled=false;}
  };
- $('signUpBtn').onclick=async()=>{
+ signUp.onclick=async()=>{
    const email=$('authEmail').value.trim(),password=$('authPassword').value;
    if(!email||!password){setAuthMessage('Enter your email address and choose a password.');return;}
    if(password.length<8){setAuthMessage('Choose a password with at least 8 characters.');return;}
-   $('signUpBtn').disabled=true;setAuthMessage('Creating your account…');
-   const {data,error}=await authClient.auth.signUp({email,password});
-   setAuthMessage(error?error.message:(data.session?'Account created and signed in.':'Account created. Check your email if confirmation is enabled.'));
-   $('signUpBtn').disabled=false;
+   signUp.disabled=true;setAuthMessage('Creating your account…');
+   try{
+     const {data,error}=await authClient.auth.signUp({email,password});
+     setAuthMessage(error?error.message:(data.session?'Account created and signed in.':'Account created. Check your email if confirmation is enabled.'));
+   }catch(error){setAuthMessage(error.message||'Account creation failed.');}
+   finally{signUp.disabled=false;}
  };
  async function checkOwner(){
    try{const r=await fetch('/api/owner/me');const d=await r.json();
@@ -216,12 +246,12 @@ if(window.supabase && SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY !
  }
  const logout=document.createElement('button');logout.className='secondary';logout.textContent='Log out';logout.id='logoutBtn';
  document.querySelector('.hero-row .row').append(logout);
- logout.onclick=async()=>{await authClient.auth.signOut();currentAccessToken='';showSignedIn(null);$('ownerPanel').hidden=true;setAuthMessage('You have been logged out.');};
-} else {
- showSignedIn(null);setAuthMessage('Add your Supabase project URL and anon key in index.html to enable login.');
- $('signInBtn').disabled=true;$('signUpBtn').disabled=true;
+ logout.onclick=async()=>{
+   if(authClient) await authClient.auth.signOut();
+   currentAccessToken='';showSignedIn(null);$('ownerPanel').hidden=true;setAuthMessage('You have been logged out.');
+ };
 }
-
+initializeAuth();
 applyLanguage();
 </script>
 </body></html>
