@@ -4,7 +4,12 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: "12mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+// Front-end files are kept in the repository root (no public/ folder needed).
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get("/index.html", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get("/manifest.webmanifest", (_req, res) => res.sendFile(path.join(__dirname, "manifest.webmanifest")));
+app.get("/icon.svg", (_req, res) => res.sendFile(path.join(__dirname, "icon.svg")));
+app.get("/sw.js", (_req, res) => res.sendFile(path.join(__dirname, "sw.js")));
 
 const prompts = {
   en: {
@@ -90,5 +95,5 @@ app.post("/api/feedback", async (req, res) => {
   }
 });
 
-app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.listen(PORT, () => console.log(`Artist Academy running on port ${PORT}`));
