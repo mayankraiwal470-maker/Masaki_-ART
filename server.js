@@ -1,57 +1,44 @@
-
-          
 const express = require("express");
 const path = require("path");
-const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: "12mb" }));
 
-// Frontend files
+// MASAKI ART files are kept in the project root.
 app.use(express.static(__dirname));
 
-app.get("/", (_req, res) =>
-  res.sendFile(path.join(__dirname, "index.html"))
-);
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
-app.get("/index.html", (_req, res) =>
-  res.sendFile(path.join(__dirname, "index.html"))
-);
+app.get("/index.html", (_req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
-const prompts = {
-  en: {
-    system: "You are a patient, encouraging art teacher. Analyze only visible art-relevant content. Give safe, age-appropriate art instruction. Return concise JSON with title, observation, palette, steps, practice and tips. Do not identify people.",
-    feedback: "You are a kind art teacher. Give constructive feedback on technique, composition, values, color and one manageable next step."
-  },
-  hi: {
-    system: "आप एक धैर्यवान आर्ट टीचर हैं। दी गई इमेज में केवल कला से संबंधित चीजों का विश्लेषण करें। हिंदी में JSON लौटाएँ: title, observation, palette, steps, practice और tips।",
-    feedback: "आप एक मददगार आर्ट टीचर हैं। विद्यार्थी की कला पर तकनीक, रंग, प्रकाश, छाया और सुधार के व्यावहारिक सुझाव दें।"
-  }
-};
-
-function getToken(req) {
+function getBearerToken(req) {
   const header = req.headers.authorization || "";
-  return header.startsWith("Bearer ")
-    ? header.slice(7).trim()
-    : "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : "";
 }
 
-async function getUser(req) {
-  const token = getToken(req);
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_ANON_KEY;
+async function getSupabaseUser(accessToken) {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY;
 
-  if (!token || !url || !key) return null;
+  if (!supabaseUrl || !anonKey) {
+    throw new Error("Supabase environment variables are not configured.");
+  }
 
   const response = await fetch(
-    url.replace(/\/$/, "") + "/auth/v1/user",
+    `${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`,
     {
+      method: "GET",
       headers: {
-        apikey: key,
-        Authorization: "Bearer " + token
-      }
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
     }
   );
 
@@ -59,346 +46,185 @@ async function getUser(req) {
   return response.json();
 }
 
-async function requireLogin(req, res, next) {
+async function requireSignedIn(req, res, next) {
   try {
-    const user = await getUser(req);
+    const token = getBearerToken(req);
+    if (!token) {
+      return res.status(401).json({
+        ok: false,
+        error: "Please sign in first.",
+      });
+    }
 
+    const user = await getSupabaseUser(token);
     if (!user || !user.id) {
       return res.status(401).json({
         ok: false,
-        error: "Please login first."
+        error: "Your session is invalid or has expired. Please sign in again.",
       });
     }
 
     req.user = user;
+    req.accessToken = token;
     next();
   } catch (error) {
+    console.error("Supabase authentication error:", error.message);
     res.status(500).json({
       ok: false,
-      error: "Authentication service error."
+      error: "Authentication service is temporarily unavailable.",
     });
-  }
-}
-
-// Owner session helpers
-function signOwnerSession(email) {
-  const payload = Buffer.from(JSON.stringify({
-    email,
-    expires: Date.now() + 8 * 60 * 60 * 1000
-  })).toString("base64url");
-
-  const signature = crypto
-    .createHmac("sha256", process.env.OWNER_SESSION_SECRET)
-    .update(payload)
-    .digest("base64url");
-
-  return payload + "." + signature;
-}
-
-function verifyOwnerSession(req) {
-  const cookie = req.headers.cookie || "";
-  const match = cookie.match(/(?:^|;\s*)masaki_owner=([^;]+)/);
-
-  if (!match || !process.env.OWNER_SESSION_SECRET) return false;
-
-  try {
-    const [payload, signature] = decodeURIComponent(match[1]).split(".");
-    if (!payload || !signature) return false;
-
-    const expected = crypto
-      .createHmac("sha256", process.env.OWNER_SESSION_SECRET)
-      .update(payload)
-      .digest("base64url");
-
-    const a = Buffer.from(signature);
-    const b = Buffer.from(expected);
-
-    if (a.length !== b.length ||
-        !crypto.timingSafeEqual(a, b)) return false;
-
-    const data = JSON.parse(
-      Buffer.from(payload, "base64url").toString()
-    );
-
-    return data.email ===
-      (process.env.OWNER_EMAIL || "").toLowerCase() &&
-      data.expires > Date.now();
-
-  } catch {
-    return false;
   }
 }
 
 function requireOwner(req, res, next) {
-  if (!verifyOwnerSession(req)) {
-    return res.status(403).json({
+  const ownerEmail = (process.env.OWNER_EMAIL || "").trim().toLowerCase();
+  const userEmail = (req.user?.email || "").trim().toLowerCase();
+
+  if (!ownerEmail) {
+    return res.status(500).json({
       ok: false,
-      error: "Owner access denied."
+      error: "OWNER_EMAIL is not configured on the server.",
     });
   }
+
+  if (!userEmail || userEmail !== ownerEmail) {
+    return res.status(403).json({
+      ok: false,
+      error: "Owner access only.",
+    });
+  }
+
   next();
 }
 
-// Health
+async function askOpenAI(instructions, input) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not configured.");
+  }
+
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-4.1-mini",
+      instructions,
+      input,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    console.error("OpenAI API error:", data);
+    throw new Error(data.error?.message || "The AI service request failed.");
+  }
+
+  const outputText =
+    data.output_text ||
+    (Array.isArray(data.output)
+      ? data.output
+          .flatMap((item) => item.content || [])
+          .filter((item) => item.type === "output_text")
+          .map((item) => item.text)
+          .join("\n")
+      : "");
+
+  return outputText || "Sorry, I could not prepare a response. Please try again.";
+}
+
+// Basic status check.
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     app: "MASAKI ART",
-    status: "running"
+    status: "running",
   });
 });
 
-// Logged-in user
-app.get("/api/auth/me", requireLogin, (req, res) => {
+// AI art lesson endpoint.
+app.post("/api/lesson", requireSignedIn, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const topic =
+      body.topic ||
+      body.prompt ||
+      body.subject ||
+      body.message ||
+      "Beginner drawing lesson";
+
+    const level = body.level || body.skillLevel || "beginner";
+    const language = body.language || "English";
+
+    const answer = await askOpenAI(
+      "You are MASAKI ART, a friendly and patient art teacher. " +
+        "Teach step by step. Keep the lesson practical, encouraging, and suitable for the learner's level. " +
+        "Use clear headings and short steps. Reply in the requested language.",
+      `Create an art lesson about: ${topic}\nLearner level: ${level}\nLanguage: ${language}`
+    );
+
+    res.json({ ok: true, lesson: answer, response: answer });
+  } catch (error) {
+    console.error("Lesson error:", error.message);
+    res.status(500).json({
+      ok: false,
+      error: "The lesson could not be created right now. Please try again.",
+    });
+  }
+});
+
+// Artwork feedback endpoint.
+app.post("/api/feedback", requireSignedIn, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const description =
+      body.description ||
+      body.prompt ||
+      body.message ||
+      "Please give general drawing feedback.";
+
+    const answer = await askOpenAI(
+      "You are MASAKI ART, a kind and constructive art teacher. " +
+        "Give specific, helpful feedback about composition, shapes, line quality, color, shading, and one or two next steps. " +
+        "Be encouraging and do not be harsh.",
+      `Give feedback on this artwork or description:\n${description}`
+    );
+
+    res.json({ ok: true, feedback: answer, response: answer });
+  } catch (error) {
+    console.error("Feedback error:", error.message);
+    res.status(500).json({
+      ok: false,
+      error: "Artwork feedback is unavailable right now. Please try again.",
+    });
+  }
+});
+
+// Return the signed-in user's basic profile to the owner dashboard.
+app.get("/api/owner/me", requireSignedIn, requireOwner, (req, res) => {
   res.json({
     ok: true,
     user: {
       id: req.user.id,
-      email: req.user.email
-    }
+      email: req.user.email,
+    },
   });
 });
 
-// Owner login verification
-app.post("/api/owner/verify",
-  requireLogin,
-  (req, res) => {
-    const ownerEmail =
-      (process.env.OWNER_EMAIL || "").trim().toLowerCase();
+// Owner-only API area. Keep owner tools behind both Supabase sign-in
+// and the OWNER_EMAIL check.
+app.use("/api/owner", requireSignedIn, requireOwner);
 
-    const email = (req.user.email || "").toLowerCase();
-    const code = String(req.body.securityCode || "");
-    const expectedCode = String(
-      process.env.OWNER_SECURITY_CODE || ""
-    );
-
-    if (!ownerEmail || !expectedCode ||
-        !process.env.OWNER_SESSION_SECRET) {
-      return res.status(500).json({
-        ok: false,
-        error: "Owner security settings are missing."
-      });
-    }
-
-    const a = Buffer.from(code);
-    const b = Buffer.from(expectedCode);
-
-    if (email !== ownerEmail ||
-        a.length !== b.length ||
-        !crypto.timingSafeEqual(a, b)) {
-      return res.status(403).json({
-        ok: false,
-        error: "Incorrect owner credentials."
-      });
-    }
-
-    const session = signOwnerSession(ownerEmail);
-
-    res.setHeader(
-      "Set-Cookie",
-      "masaki_owner=" + encodeURIComponent(session) +
-      "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800"
-    );
-
-    res.json({
-      ok: true,
-      message: "Owner login successful."
-    });
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    return res.status(404).json({ ok: false, error: "API route not found." });
   }
-);
-
-// Owner dashboard
-app.get("/api/owner/me", requireOwner, (req, res) => {
-  res.json({
-    ok: true,
-    owner: process.env.OWNER_EMAIL
-  });
-});
-
-// Owner logout
-app.post("/api/owner/logout", (_req, res) => {
-  res.setHeader(
-    "Set-Cookie",
-    "masaki_owner=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"
-  );
-
-  res.json({ ok: true, message: "Owner logged out." });
-});
-
-// AI Art Lesson
-app.post("/api/lesson", async (req, res) => {
-  const {
-    image,
-    language = "en",
-    medium = "watercolor",
-    level = "Beginner",
-    goal = ""
-  } = req.body || {};
-
-  if (!image || typeof image !== "string" ||
-      !image.startsWith("data:image/")) {
-    return res.status(400).json({
-      error: "Please upload an image first."
-    });
-  }
-
-  if (!process.env.OPENAI_API_KEY) {
-    return res.json({
-      ai: false,
-      message: "Please configure OPENAI_API_KEY on Render."
-    });
-  }
-
-  try {
-    const lang = language === "hi" ? "hi" : "en";
-
-    const prompt =
-      prompts[lang].system +
-      ` Create a ${medium} lesson for a ${level} learner. Focus: ${goal || "general practice"}.`;
-
-    const response = await fetch(
-      "https://api.openai.com/v1/responses",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + process.env.OPENAI_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "gpt-4.1-mini",
-          input: [{
-            role: "user",
-            content: [
-              { type: "input_text", text: prompt },
-              { type: "input_image", image_url: image }
-            ]
-          }],
-          max_output_tokens: 1200
-        })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      return res.status(502).json({
-        error: data.error?.message || "AI lesson failed."
-      });
-    }
-
-    const output = (data.output || [])
-      .flatMap(item => item.content || [])
-      .filter(item => item.type === "output_text")
-      .map(item => item.text)
-      .join("\n");
-
-    const cleaned = output
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "");
-
-    try {
-      return res.json({
-        ai: true,
-        lesson: JSON.parse(cleaned)
-      });
-    } catch {
-      return res.json({
-        ai: true,
-        text: output
-      });
-    }
-
-  } catch (error) {
-    console.error("Lesson error:", error.message);
-    res.status(500).json({
-      error: "AI lesson service unavailable."
-    });
-  }
-});
-
-// Artwork Feedback
-app.post("/api/feedback", async (req, res) => {
-  const {
-    image,
-    language = "en",
-    medium = "watercolor",
-    note = ""
-  } = req.body || {};
-
-  if (!image || typeof image !== "string" ||
-      !image.startsWith("data:image/")) {
-    return res.status(400).json({
-      error: "Please upload your artwork first."
-    });
-  }
-
-  if (!process.env.OPENAI_API_KEY) {
-    return res.json({
-      ai: false,
-      message: "Please configure OPENAI_API_KEY."
-    });
-  }
-
-  try {
-    const lang = language === "hi" ? "hi" : "en";
-
-    const response = await fetch(
-      "https://api.openai.com/v1/responses",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + process.env.OPENAI_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "gpt-4.1-mini",
-          input: [{
-            role: "user",
-            content: [
-              {
-                type: "input_text",
-                text: prompts[lang].feedback +
-                  ` Medium: ${medium}. Note: ${note}. Reply in ${lang === "hi" ? "Hindi" : "English"}.`
-              },
-              { type: "input_image", image_url: image }
-            ]
-          }],
-          max_output_tokens: 800
-        })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      return res.status(502).json({
-        error: data.error?.message || "Feedback failed."
-      });
-    }
-
-    const output = (data.output || [])
-      .flatMap(item => item.content || [])
-      .filter(item => item.type === "output_text")
-      .map(item => item.text)
-      .join("\n");
-
-    res.json({
-      ai: true,
-      feedback: output
-    });
-
-  } catch (error) {
-    console.error("Feedback error:", error.message);
-    res.status(500).json({
-      error: "Feedback service unavailable."
-    });
-  }
-});
-
-app.get("*", (_req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.status(404).send("Page not found.");
 });
 
 app.listen(PORT, () => {
-  console.log("MASAKI ART running on port " + PORT);
+  console.log(`MASAKI ART server is running on port ${PORT}`);
 });

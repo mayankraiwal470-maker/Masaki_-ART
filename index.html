@@ -26,7 +26,17 @@
  <h1 data-en="Turn your reference photo into an art lesson." data-hi="अपनी रेफरेंस फोटो से आर्ट लेसन सीखें।">Turn your reference photo into an art lesson.</h1>
  <p data-en="A calm, step-by-step studio for sketching, watercolor, color mixing, portraits, and shading." data-hi="Sketching, watercolor, color mixing और shading सीखने के लिए आपका step-by-step आर्ट स्टूडियो।">A calm, step-by-step studio for sketching, watercolor, color mixing, portraits, and shading.</p>
 </header>
-<main class="wrap">
+<section class="card" id="authCard" style="max-width:520px;margin:24px auto">
+ <h2 class="section-title">Artist Academy Login</h2>
+ <p class="muted">Sign in or create your artist account to open the academy.</p>
+ <div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+ <div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Your password"></div>
+ <div class="row"><button id="signInBtn">Login</button><button class="secondary" id="signUpBtn">Create account</button></div>
+ <p id="authStatus" class="muted" role="status" aria-live="polite"></p>
+ <p class="hint">Use the email and password for your Supabase Auth account. If email confirmation is enabled, confirm your email before logging in.</p>
+</section>
+
+<main class="wrap" id="academyApp" hidden>
 <section class="card">
  <div class="hero-row"><div><h2 class="section-title" data-en="Create your personal lesson" data-hi="अपना पर्सनल लेसन बनाएँ">Create your personal lesson</h2><p class="muted" data-en="Choose your medium and upload a reference image." data-hi="अपना medium चुनें और reference image upload करें।">Choose your medium and upload a reference image.</p></div><div class="stats"><div class="stat"><b id="completed">0</b><span data-en="Lessons completed" data-hi="पूरे हुए लेसन">Lessons completed</span></div></div></div>
  <div class="grid">
@@ -96,6 +106,7 @@
 </section>
 <footer>Artist Academy · Learn, practice, and grow your art skills.</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id);
 let lang='en', referenceData='', artworkData='';
@@ -138,8 +149,8 @@ function renderProgress(){
  records.slice().reverse().forEach(r=>{const item=document.createElement('article');item.className='lesson';const h=document.createElement('h3');h.textContent='✓ '+r.title;const p=document.createElement('p');p.className='muted';p.textContent=r.course+' · '+new Date(r.date).toLocaleDateString();item.append(h,p);$('completedList').append(item);});
  $('achievementList').replaceChildren();achievements.forEach(a=>{const item=document.createElement('div');item.className='achievement'+(total>=a.n?'':' locked');item.textContent=(total>=a.n?'🏅 ':'🔒 ')+(lang==='hi'?a.h:a.t)+' — '+a.n+' lessons';$('achievementList').append(item);});
 }
-function renderLesson(data,ai){$('lessonTitle').textContent=data.title||text('Your art lesson','आपका आर्ट लेसन');activeLessonKey=lessonKey($('medium').value,$('lessonTitle').textContent);const alreadyDone=readProgress().some(r=>r.key===activeLessonKey);$('markDone').disabled=alreadyDone;$('markDone').textContent=alreadyDone?text('✓ Completed!','✓ पूरा हुआ!'):text('✓ Mark lesson complete','✓ लेसन पूरा करें');$('observation').textContent=data.observation||'';$('palette').replaceChildren();(data.palette||[]).forEach((name,i)=>{const colors=['#e9c7a5','#b9c9bb','#526b60','#f3e7c9','#a7b9cf'];const el=document.createElement('div');el.className='swatch';const chip=document.createElement('i');chip.style.background=colors[i%colors.length];const label=document.createElement('span');label.textContent=name;el.append(chip,label);$('palette').append(el);});$('steps').replaceChildren();(data.steps||[]).forEach(s=>{const el=document.createElement('div');el.className='step';el.textContent=s;$('steps').append(el);});$('practice').textContent=data.practice||'';$('tips').replaceChildren();(data.tips||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;$('tips').append(li);});$('aiNote').textContent=ai?text('AI analyzed your uploaded reference image.','AI ने आपकी upload की गई reference image का विश्लेषण किया।'):text('Guided lesson mode: configure an API key on the server to enable image-aware AI analysis.','Guided lesson mode: फोटो देखकर AI analysis चालू करने के लिए server पर API key सेट करनी होगी।');$('lessonCard').classList.add('show');$('lessonCard').scrollIntoView({behavior:'smooth',block:'start'});}
-$('make').onclick=async()=>{if(!referenceData){$('status').textContent=text('Please upload a reference photo first.','पहले reference photo upload करें।');return;}const btn=$('make');btn.disabled=true;$('status').textContent=text('Preparing your lesson…','आपका लेसन तैयार हो रहा है…');let lesson=fallbackLesson(),ai=false;try{const response=await fetch('/api/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:referenceData,language:lang,medium:$('medium').value,level:$('level').value,goal:$('goal').value})});const data=await response.json();if(data.lesson){lesson=data.lesson;ai=!!data.ai;}if(data.message)$('status').textContent=data.message;if(data.error)throw new Error(data.error);}catch(err){$('status').textContent=text('Using the built-in guide. ','Built-in guide इस्तेमाल हो रही है। ')+err.message;}renderLesson(lesson,ai);btn.disabled=false;};
+function renderLesson(data,ai){$('lessonTitle').textContent=data.title||text('Your art lesson','आपका आर्ट लेसन');activeLessonKey=lessonKey($('medium').value,$('lessonTitle').textContent);const alreadyDone=readProgress().some(r=>r.key===activeLessonKey);$('markDone').disabled=alreadyDone;$('markDone').textContent=alreadyDone?text('✓ Completed!','✓ पूरा हुआ!'):text('✓ Mark lesson complete','✓ लेसन पूरा करें');$('observation').textContent=data.observation||'';$('palette').replaceChildren();(data.palette||[]).forEach((name,i)=>{const colors=['#e9c7a5','#b9c9bb','#526b60','#f3e7c9','#a7b9cf'];const el=document.createElement('div');el.className='swatch';const chip=document.createElement('i');chip.style.background=colors[i%colors.length];const label=document.createElement('span');label.textContent=name;el.append(chip,label);$('palette').append(el);});$('steps').replaceChildren();(data.steps||[]).forEach(s=>{const el=document.createElement('div');el.className='step';el.textContent=s;$('steps').append(el);});$('practice').textContent=data.practice||'';$('tips').replaceChildren();(data.tips||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;$('tips').append(li);});$('aiNote').textContent=ai?text('AI lesson generated from your selected medium and goal. The uploaded photo is a visual reference only; this server version does not analyze image contents.','आपके चुने हुए medium और goal के आधार पर AI lesson बनाया गया है। फोटो reference के रूप में है; यह server version फोटो का visual analysis नहीं करता।'):text('Guided lesson mode: configure an API key on the server to enable image-aware AI analysis.','Guided lesson mode: फोटो देखकर AI analysis चालू करने के लिए server पर API key सेट करनी होगी।');$('lessonCard').classList.add('show');$('lessonCard').scrollIntoView({behavior:'smooth',block:'start'});}
+$('make').onclick=async()=>{if(!referenceData){$('status').textContent=text('Please upload a reference photo first.','पहले reference photo upload करें।');return;}const btn=$('make');btn.disabled=true;$('status').textContent=text('Preparing your lesson…','आपका लेसन तैयार हो रहा है…');let lesson=fallbackLesson(),ai=false;try{const response=await fetch('/api/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:referenceData,language:lang,medium:$('medium').value,level:$('level').value,goal:$('goal').value})});const data=await response.json();if(data.lesson){if(typeof data.lesson==='string'){const lines=data.lesson.split(/\n+/).map(x=>x.trim()).filter(Boolean);lesson={title:text('Your AI art lesson','आपका AI आर्ट लेसन'),observation:text('AI lesson generated from your selected medium and learning goal. The uploaded photo is shown as a reference but is not visually analyzed by this server version.','आपके चुने हुए medium और learning goal के आधार पर AI lesson बनाया गया है। इस server version में uploaded photo दिखाई जाती है, लेकिन उसका visual analysis नहीं होता।'),palette:[],steps:lines.slice(0,10),practice:text('Practice the steps above on a small section first.','पहले ऊपर दिए गए steps का एक छोटे हिस्से पर अभ्यास करें।'),tips:[]};}else{lesson=data.lesson;}ai=true;}if(data.message)$('status').textContent=data.message;if(data.error)throw new Error(data.error);}catch(err){$('status').textContent=text('Using the built-in guide. ','Built-in guide इस्तेमाल हो रही है। ')+err.message;}renderLesson(lesson,ai);btn.disabled=false;};
 $('markDone').onclick=()=>{if(!activeLessonKey)return;const records=readProgress();if(records.some(r=>r.key===activeLessonKey)){renderProgress();$('markDone').disabled=true;return;}records.push({key:activeLessonKey,title:$('lessonTitle').textContent,course:$('medium').value,date:new Date().toISOString()});localStorage.setItem(progressStorageKey,JSON.stringify(records));renderProgress();$('markDone').textContent=text('✓ Completed!','✓ पूरा हुआ!');$('markDone').disabled=true;};
 renderProgress();
 function lessonSpeech(){return [$('lessonTitle').textContent,$('observation').textContent,...Array.from($('steps').children).map(x=>x.textContent),$('practice').textContent,...Array.from($('tips').children).map(x=>x.textContent)].join('. ');}
@@ -149,6 +160,68 @@ $('print').onclick=()=>window.print();
 $('getFeedback').onclick=async()=>{if(!artworkData){$('feedbackStatus').textContent=text('Upload your artwork photo first.','पहले अपनी artwork की फोटो upload करें।');return;}const btn=$('getFeedback');btn.disabled=true;$('feedbackStatus').textContent=text('Reviewing your practice…','आपकी practice देखी जा रही है…');try{const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:artworkData,language:lang,medium:$('medium').value,note:$('note').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Feedback unavailable');$('feedback').textContent=d.feedback||d.message||text('No feedback returned.','Feedback नहीं मिला।');$('feedback').hidden=false;$('feedbackStatus').textContent=d.ai?text('AI feedback is ready.','AI feedback तैयार है।'):text('Self-review mode: AI is not configured yet.','Self-review mode: AI अभी configure नहीं है।');}catch(e){$('feedbackStatus').textContent=e.message;}btn.disabled=false;};
 $('reset').onclick=()=>{ $('photo').value='';$('preview').removeAttribute('src');$('preview').style.display='none';referenceData='';$('goal').value='';$('artist').value='';$('lessonCard').classList.remove('show');$('status').textContent='';$('markDone').disabled=false;$('markDone').textContent=text('✓ Mark lesson complete','✓ लेसन पूरा करें');};
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+// Supabase Auth setup. Replace these two public project values with your own.
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+let authClient = null;
+let currentAccessToken = "";
+function setAuthMessage(message){ $('authStatus').textContent=message||''; }
+function showSignedIn(user){
+ $('authCard').hidden=!!user; $('academyApp').hidden=!user;
+ if(user){ $('artist').value=user.user_metadata?.full_name||user.email||''; }
+}
+if(window.supabase && SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY') {
+ authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ // Attach the current Supabase access token to protected app API requests.
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=(resource,options={})=>{
+   const url=typeof resource==='string'?resource:(resource?.url||'');
+   if(url.startsWith('/api/lesson')||url.startsWith('/api/feedback')||url.startsWith('/api/owner/')){
+     const headers=new Headers(options.headers||{}); if(currentAccessToken)headers.set('Authorization','Bearer '+currentAccessToken);
+     options={...options,headers};
+   }
+   return nativeFetch(resource,options);
+ };
+ authClient.auth.onAuthStateChange((_event,session)=>{
+   currentAccessToken=session?.access_token||''; showSignedIn(session?.user||null);
+   if(session?.user) checkOwner(); else $('ownerPanel').hidden=true;
+ });
+ authClient.auth.getSession().then(({data,error})=>{
+   if(error){setAuthMessage(error.message);return;}
+   currentAccessToken=data.session?.access_token||''; showSignedIn(data.session?.user||null);
+   if(data.session?.user) checkOwner();
+ });
+ $('signInBtn').onclick=async()=>{
+   const email=$('authEmail').value.trim(),password=$('authPassword').value;
+   if(!email||!password){setAuthMessage('Enter your email address and password.');return;}
+   $('signInBtn').disabled=true;setAuthMessage('Signing in…');
+   const {error}=await authClient.auth.signInWithPassword({email,password});
+   setAuthMessage(error?error.message:'Login successful.');$('signInBtn').disabled=false;
+ };
+ $('signUpBtn').onclick=async()=>{
+   const email=$('authEmail').value.trim(),password=$('authPassword').value;
+   if(!email||!password){setAuthMessage('Enter your email address and choose a password.');return;}
+   if(password.length<8){setAuthMessage('Choose a password with at least 8 characters.');return;}
+   $('signUpBtn').disabled=true;setAuthMessage('Creating your account…');
+   const {data,error}=await authClient.auth.signUp({email,password});
+   setAuthMessage(error?error.message:(data.session?'Account created and signed in.':'Account created. Check your email if confirmation is enabled.'));
+   $('signUpBtn').disabled=false;
+ };
+ async function checkOwner(){
+   try{const r=await fetch('/api/owner/me');const d=await r.json();
+     if(r.ok&&d.ok){$('ownerPanel').hidden=false;$('ownerEmail').textContent=d.user.email||'';}
+     else $('ownerPanel').hidden=true;
+   }catch(_){$('ownerPanel').hidden=true;}
+ }
+ const logout=document.createElement('button');logout.className='secondary';logout.textContent='Log out';logout.id='logoutBtn';
+ document.querySelector('.hero-row .row').append(logout);
+ logout.onclick=async()=>{await authClient.auth.signOut();currentAccessToken='';showSignedIn(null);$('ownerPanel').hidden=true;setAuthMessage('You have been logged out.');};
+} else {
+ showSignedIn(null);setAuthMessage('Add your Supabase project URL and anon key in index.html to enable login.');
+ $('signInBtn').disabled=true;$('signUpBtn').disabled=true;
+}
+
 applyLanguage();
 </script>
 </body></html>
