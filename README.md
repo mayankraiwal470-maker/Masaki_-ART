@@ -1,48 +1,66 @@
-# MUSAKI Artist Academy — starter project
+# Artist Academy
 
-This is a deployable Node/Express + Supabase starter matching the requested black-themed academy UI.
-It is a **new starter**, not a patch to your existing Render repository. Your existing source code/framework was not provided, so merge it only after checking your current project.
+A bilingual (Hindi/English) art-learning web app with reference-image upload, guided lessons, practice tracking, browser text-to-speech, and optional AI-powered lesson/feedback endpoints.
 
-## Included
-- Black responsive web interface
-- Email/password sign-up and sign-in, password reset
-- Google OAuth sign-in (requires provider setup)
-- Wallpaper picker: the phone/gallery file picker opens only after Add / Change Wallpaper is clicked
-- Wallpaper preview by applying it, persistence on the same browser/device, and remove/default
-- Signed-in chat backed by Supabase
-- Owner analytics API protected on the server by exact `OWNER_EMAIL`
-- Total users seen and active in the last 5 minutes
+## Project files
 
-## Required setup
-1. Create a Supabase project.
-2. In Supabase SQL Editor, run `supabase/schema.sql`.
-3. In Supabase Authentication settings, configure your site URL and redirect URLs (your Render URL and local URL).
-4. In Authentication → Providers, enable Google and configure OAuth credentials in Supabase. Do not put Google client secrets in this project.
-5. Copy the Supabase Project URL and **anon/public key** into `public/app.js` (`SUPABASE_URL` and `SUPABASE_ANON_KEY`).
-6. Set environment variables in Render from `.env.example`:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `OWNER_EMAIL` (your exact verified owner email)
-   - `PORT` is normally supplied by Render.
-7. Deploy this project as a Node web service. Build command: `npm install`; start command: `npm start`.
+All files are kept directly in the project root. **There is no `public` folder.**
 
-## Owner panel
-The backend endpoint `/api/owner/analytics` checks the authenticated Supabase user email against `OWNER_EMAIL` on every request. Do not remove `requireOwner` or expose a service-role key in browser code.
-The Owner panel is not shown to regular users. To open it while signed in as the owner, open the browser console and run `openMasagiPanel()` for this starter build. A dedicated visible Owner-only settings button can be added after confirming the owner's email and desired UI placement.
-
-## Important limitations / next integration
-- This starter is not yet connected to your existing Render app or its current database.
-- Chat is a shared academy message room, not private one-to-one messaging.
-- Analytics counts accounts that have visited and recorded presence in this app, not every historical website visitor.
-- Wallpaper is saved locally in the current browser/device; it does not sync across devices.
-- Configure Supabase Google OAuth before expecting Google sign-in to work.
-- Add rate limiting, moderation/reporting, email policies, backups, and production monitoring before public launch.
-- Never share `.env`, OAuth secrets, Supabase service-role keys, passwords, or private tokens.
+- `index.html` — app interface
+- `manifest.webmanifest`, `icon.svg`, `sw.js` — install/PWA support
+- `server.js` — Express server and API routes
+- `package.json` — Node dependencies and start command
+- `.env.example` — example environment variable name only
 
 ## Run locally
+
+Requires Node.js 18 or newer.
+
 ```bash
-cp .env.example .env
 npm install
 npm start
 ```
-Then open http://localhost:3000.
+
+Open `http://localhost:3000`.
+
+## Deploy on Render
+
+Create a **Web Service** connected to this GitHub repository:
+
+- Runtime: Node
+- Build Command: `npm install`
+- Start Command: `npm start`
+
+Do not set a Publish Directory. The app is served by `server.js`.
+
+## Optional AI features
+
+The app's image-analysis lesson and artwork-feedback endpoints need an `OPENAI_API_KEY` environment variable set in Render's Environment settings. Do not put the real key in `index.html`, GitHub, or any public file.
+
+Without that key, the app still opens and provides its guided lesson/self-review fallback; AI image analysis and AI feedback will not be active.
+
+## Uploading to GitHub from a phone
+
+1. Extract the ZIP file.
+2. Open the `artist-academy-project` folder.
+3. Upload the files **inside that folder** to the top level of your GitHub repository.
+4. Select all files, including `index.html`, `server.js`, `package.json`, `manifest.webmanifest`, `icon.svg`, `sw.js`, `README.md`, `.gitignore`, and `.env.example`.
+5. There is no `public` folder to upload.
+
+## Added in this update
+
+- Settings: General Settings, Customize (theme and accent color), and Owner Settings.
+- Owner-only controls: 5. Masagi Panel and 8. Website Analytics.
+- Owner access is verified on the server using the authenticated Supabase user and `OWNER_EMAIL`.
+- Background Wallpaper with Add / Change / Remove; Wallpaper Gallery remains locked until a wallpaper is saved.
+- Signed-in Artist Academy Chat.
+- Mobile-friendly section navigation.
+
+## Render environment variables
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `OWNER_EMAIL` — exact email address of the Owner account
+- `OPENAI_API_KEY` — optional; enables AI lesson/chat/feedback generation
+
+Never put private API keys in `index.html` or GitHub. Analytics counters are in-memory and reset when the server restarts; they are not permanent historical analytics.
