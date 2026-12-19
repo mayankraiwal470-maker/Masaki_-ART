@@ -3,113 +3,28 @@ const express = require('express');
 const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
-const startedAt = Date.now();
-const metrics = { authenticatedRequests: 0, chatRequests: 0, lessonRequests: 0, feedbackRequests: 0 };
 app.disable('x-powered-by');
 app.use(express.json({ limit: '12mb' }));
 app.use(express.static(__dirname, { dotfiles: 'ignore', etag: true, maxAge: '1h' }));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-app.get('/api/config', (_req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json({ ok: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY), supabaseUrl: process.env.SUPABASE_URL || '', supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '' });
-});
-app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'MUSAKI Artist Academy', uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000) }));
-function bearer(req) { const m = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i); return m ? m[1].trim() : ''; }
-async function supabaseUser(token) {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) throw new Error('Supabase is not configured.');
-  const r = await fetch(process.env.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/user', { headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } });
-  if (!r.ok) return null;
-  return r.json();
-}
-async function requireSignedIn(req, res, next) {
-  try {
-    const token = bearer(req);
-    if (!token) return res.status(401).json({ ok: false, error: 'Please sign in first.' });
-    const user = await supabaseUser(token);
-    if (!user?.id) return res.status(401).json({ ok: false, error: 'Your session has expired. Please sign in again.' });
-    req.user = user; req.accessToken = token; metrics.authenticatedRequests++;
-    next();
-  } catch (e) { console.error('Auth verification:', e.message); res.status(503).json({ ok: false, error: 'Authentication service is temporarily unavailable.' }); }
-}
-function requireOwner(req, res, next) {
-  const owner = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
-  const email = (req.user?.email || '').trim().toLowerCase();
-  if (!owner) return res.status(503).json({ ok: false, error: 'OWNER_EMAIL is not configured on the server.' });
-  if (!email || email !== owner) return res.status(403).json({ ok: false, error: 'Owner access only.' });
-  next();
-}
-async function openAI(input, instructions, options = {}) {
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not configured on Render.');
-  const payload = { model: 'gpt-4.1-mini', instructions, input, max_output_tokens: options.max_output_tokens || 1100 };
-  const r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) { console.error('OpenAI error:', data.error?.message || r.status); throw new Error(data.error?.message || 'AI service request failed.'); }
-  const text = data.output_text || (data.output || []).flatMap(x => x.content || []).filter(x => x.type === 'output_text').map(x => x.text).join('\n');
-  if (!text) throw new Error('The AI service returned an empty response.');
-  return text;
-}
-function imageContent(image) { return typeof image === 'string' && /^data:image\/(png|jpeg|jpg|webp);base64,/.test(image) ? [{ type: 'input_image', image_url: image }] : []; }
-async function supabaseAdmin(pathname, options = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured on the server.');
-  const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-  if (!base) throw new Error('SUPABASE_URL is not configured.');
-  const response = await fetch(base + pathname, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || data.error || data.hint || 'Supabase data request failed.');
-  return data;
-}
-app.get('/api/owner/me', requireSignedIn, requireOwner, (req, res) => res.json({ ok: true, user: { id: req.user.id, email: req.user.email } }));
-app.post('/api/chat', requireSignedIn, async (req, res) => {
-  try {
-    metrics.chatRequests++;
-    const message = String(req.body?.message || '').trim();
-    if (!message || message.length > 6000) return res.status(400).json({ ok: false, error: 'Enter a message under 6,000 characters.' });
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) })) : [];
-    const reply = await openAI(history.length ? history : message, 'You are MUSAKI Artist Academy, a patient and encouraging art teacher. Help with drawing, painting, composition, color theory, materials and creative practice. Give clear, practical answers. Reply in the language used by the learner. Do not claim to see an image unless one is provided.', { max_output_tokens: 900 });
-    // Best-effort persistent transcript. The AI reply still works if optional DB sync is not configured.
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      try { await supabaseAdmin('/rest/v1/chat_messages', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ user_id: req.user.id, user_email: req.user.email || null, role: 'user', content: message }, { user_id: req.user.id, user_email: req.user.email || null, role: 'assistant', content: reply }]) }); }
-      catch (dbError) { console.error('Chat transcript persistence:', dbError.message); }
-    }
-    res.json({ ok: true, reply });
-  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
-});
-app.post('/api/lesson', requireSignedIn, async (req, res) => {
-  try {
-    metrics.lessonRequests++;
-    const b = req.body || {};
-    const medium = String(b.medium || 'drawing').slice(0, 80), level = String(b.level || 'Beginner').slice(0, 50), goal = String(b.goal || 'general practice').slice(0, 500);
-    const language = b.language === 'hi' ? 'Hindi' : 'English';
-    const content = [{ type: 'input_text', text: `Create a personalized art lesson. Medium: ${medium}. Level: ${level}. Focus: ${goal}. Language: ${language}. Return valid JSON only with keys title, observation, steps (array of 5-8 short strings), practice, tips (array of 2-4 strings).` }, ...imageContent(b.image)];
-    const raw = await openAI([{ role: 'user', content }], 'You are an expert, supportive art teacher. If a reference image is supplied, describe only visible art-relevant features. Never invent unseen details. Return valid JSON only.', { max_output_tokens: 1300 });
-    let lesson; try { lesson = JSON.parse(raw.replace(/^```json\s*|```$/g, '').trim()); } catch { lesson = { title: `${medium} practice lesson`, steps: raw.split(/\n+/).filter(Boolean).slice(0, 8), practice: 'Practice one small section for 10 minutes.' }; }
-    res.json({ ok: true, ai: true, lesson });
-  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
-});
-app.post('/api/feedback', requireSignedIn, async (req, res) => {
-  try {
-    metrics.feedbackRequests++;
-    const b = req.body || {};
-    const content = [{ type: 'input_text', text: `Give kind, specific feedback on this artwork. Medium: ${String(b.medium || 'art').slice(0, 80)}. Artist note: ${String(b.note || '').slice(0, 600)}. Reply in ${b.language === 'hi' ? 'Hindi' : 'English'}. Include strengths, one improvement, and a next practice step.` }, ...imageContent(b.image)];
-    const feedback = await openAI([{ role: 'user', content }], 'You are a constructive art teacher. Be respectful, specific, and encouraging. Do not judge the artist; discuss only the artwork.', { max_output_tokens: 800 });
-    res.json({ ok: true, ai: true, feedback });
-  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
-});
-app.get('/api/owner/analytics', requireSignedIn, requireOwner, (_req, res) => res.json({ ok: true, uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000), metrics: { ...metrics } }));
-app.get('/api/owner/users', requireSignedIn, requireOwner, async (_req, res) => {
-  try {
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ ok: false, error: 'SUPABASE_SERVICE_ROLE_KEY is not configured.' });
-    const r = await fetch(process.env.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/admin/users?page=1&per_page=100', { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } });
-    const d = await r.json(); if (!r.ok) throw new Error(d.msg || d.message || 'Could not load users.');
-    res.json({ ok: true, users: (d.users || []).map(u => ({ id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at })) });
-  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
-});
-app.get('/api/owner/chats', requireSignedIn, requireOwner, async (_req, res) => {
-  try {
-    const messages = await supabaseAdmin('/rest/v1/chat_messages?select=user_email,role,content,created_at&order=created_at.desc&limit=100');
-    res.json({ ok: true, messages });
-  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
-});
-app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ ok: false, error: 'API route not found.' }) : res.status(404).send('Page not found.'));
-app.listen(PORT, () => console.log(`MUSAKI Artist Academy running on port ${PORT}`));
+app.get('/api/config', (_req, res) => { res.set('Cache-Control','no-store'); res.json({ok:!!(process.env.SUPABASE_URL&&process.env.SUPABASE_ANON_KEY),supabaseUrl:process.env.SUPABASE_URL||'',supabaseAnonKey:process.env.SUPABASE_ANON_KEY||''}); });
+app.get('/api/health', (_req,res)=>res.json({ok:true,app:'MUSAKI Artist Academy',status:'running'}));
+function bearer(req){const m=(req.headers.authorization||'').match(/^Bearer\s+(.+)$/i);return m?m[1].trim():'';}
+async function supabaseUser(token){const base=(process.env.SUPABASE_URL||'').replace(/\/$/,'');if(!base||!process.env.SUPABASE_ANON_KEY)throw Error('Supabase is not configured on the server.');const r=await fetch(base+'/auth/v1/user',{headers:{apikey:process.env.SUPABASE_ANON_KEY,Authorization:'Bearer '+token}});if(!r.ok)return null;return r.json();}
+async function requireSignedIn(req,res,next){try{const token=bearer(req);if(!token)return res.status(401).json({ok:false,error:'Please sign in first.'});const user=await supabaseUser(token);if(!user?.id)return res.status(401).json({ok:false,error:'Session expired. Please sign in again.'});req.user=user;next();}catch(e){console.error('Auth verification:',e.message);res.status(503).json({ok:false,error:'Authentication service unavailable. Check Supabase settings.'});}}
+function requireOwner(req,res,next){const expected=(process.env.OWNER_EMAIL||'').trim().toLowerCase();const actual=(req.user?.email||'').trim().toLowerCase();if(!expected)return res.status(503).json({ok:false,error:'OWNER_EMAIL is not configured on the server.'});if(!actual||actual!==expected)return res.status(403).json({ok:false,error:'Owner access only.'});next();}
+function adminBase(){const base=(process.env.SUPABASE_URL||'').replace(/\/$/,'');const key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!base||!key)throw Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Render Environment.');return {base,key};}
+async function adminRequest(route,options={}){const {base,key}=adminBase();const r=await fetch(base+route,{...options,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',...(options.headers||{})}});const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||data?.msg||data?.hint||'Supabase database request failed.');return {data,headers:r.headers};}
+async function openAI(input,instructions,max=1000){if(!process.env.OPENAI_API_KEY)throw Error('OPENAI_API_KEY is not configured on the server.');const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4.1-mini',instructions,input,max_output_tokens:max})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error?.message||'OpenAI request failed.');const answer=d.output_text||(d.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');if(!answer)throw Error('AI returned an empty response.');return answer;}
+function imagePart(image){return typeof image==='string'&&/^data:image\/(png|jpeg|jpg|webp);base64,/.test(image)?[{type:'input_image',image_url:image}]:[];}
+app.get('/api/owner/me',requireSignedIn,requireOwner,(req,res)=>res.json({ok:true,user:{id:req.user.id,email:req.user.email}}));
+app.post('/api/chat',requireSignedIn,async(req,res)=>{try{const message=String(req.body?.message||'').trim();const chatId=String(req.body?.chatId||'').slice(0,100);if(!message||message.length>6000)return res.status(400).json({ok:false,error:'Enter a message under 6,000 characters.'});if(!chatId)return res.status(400).json({ok:false,error:'Start a chat before sending a message.'});const history=Array.isArray(req.body?.history)?req.body.history.slice(-12).map(m=>({role:m.role==='assistant'?'assistant':'user',content:String(m.content||'').slice(0,3000)})):message;const reply=await openAI(history,'You are MUSAKI Artist Academy, a patient and encouraging art teacher. Help with drawing, painting, composition, color theory and creative practice. Give clear practical answers. Reply in the learner language. Do not claim to see an image unless one is provided.',900);let saved=false;if(process.env.SUPABASE_SERVICE_ROLE_KEY){try{await adminRequest('/rest/v1/chat_messages',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{user_id:req.user.id,user_email:req.user.email||null,chat_id:chatId,role:'user',content:message},{user_id:req.user.id,user_email:req.user.email||null,chat_id:chatId,role:'assistant',content:reply}])});saved=true;}catch(e){console.error('Chat save failed:',e.message);}}res.json({ok:true,reply,saved});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.get('/api/chats',requireSignedIn,async(req,res)=>{try{const {data}=await adminRequest('/rest/v1/chat_messages?select=chat_id,created_at,content,role&user_id=eq.'+encodeURIComponent(req.user.id)+'&order=created_at.desc&limit=500');const seen=new Set(),chats=[];for(const m of data||[]){if(!seen.has(m.chat_id)){seen.add(m.chat_id);chats.push({chat_id:m.chat_id,last_message:m.content,created_at:m.created_at});}}res.json({ok:true,chats});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.get('/api/chats/:chatId',requireSignedIn,async(req,res)=>{try{const id=encodeURIComponent(req.params.chatId);const {data}=await adminRequest('/rest/v1/chat_messages?select=role,content,created_at&user_id=eq.'+encodeURIComponent(req.user.id)+'&chat_id=eq.'+id+'&order=created_at.asc&limit=500');res.json({ok:true,messages:data||[]});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.post('/api/lesson',requireSignedIn,async(req,res)=>{try{const b=req.body||{};const medium=String(b.medium||'drawing').slice(0,80),level=String(b.level||'Beginner').slice(0,40),goal=String(b.goal||'general practice').slice(0,500),language=b.language==='hi'?'Hindi':'English';const content=[{type:'input_text',text:`Create a practical art lesson. Medium: ${medium}. Level: ${level}. Focus: ${goal}. Language: ${language}. Return JSON with title, observation, steps (5-8), practice, tips (2-4).`},...imagePart(b.image)];const raw=await openAI([{role:'user',content}],'You are an expert supportive art teacher. Describe only visible details in reference images. Return valid JSON only.',1300);let lesson;try{lesson=JSON.parse(raw.replace(/^```json\s*|```$/g,'').trim());}catch{lesson={title:medium+' practice lesson',steps:raw.split(/\n+/).filter(Boolean).slice(0,8),practice:'Practice one small section for 10 minutes.',tips:[]};}res.json({ok:true,ai:true,lesson});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.post('/api/feedback',requireSignedIn,async(req,res)=>{try{const b=req.body||{};const content=[{type:'input_text',text:`Give kind specific feedback on this artwork. Medium: ${String(b.medium||'art').slice(0,80)}. Artist note: ${String(b.note||'').slice(0,600)}. Reply in ${b.language==='hi'?'Hindi':'English'}. Include strengths, one improvement and next practice step.`},...imagePart(b.image)];const feedback=await openAI([{role:'user',content}],'You are a constructive art teacher. Discuss only artwork; be specific and encouraging.',800);res.json({ok:true,ai:true,feedback});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.get('/api/owner/analytics',requireSignedIn,requireOwner,async(_req,res)=>{try{const {data:users}=await adminRequest('/auth/v1/admin/users?page=1&per_page=1000');const list=users?.users||[];const activeCutoff=Date.now()-30*24*60*60*1000;const activeUsers=list.filter(u=>u.last_sign_in_at&&new Date(u.last_sign_in_at).getTime()>activeCutoff).length;const {headers}=await adminRequest('/rest/v1/chat_messages?select=id&limit=1',{method:'HEAD',headers:{Prefer:'count=exact'}});const range=headers.get('content-range')||'*/0';const totalChats=Number(range.split('/').pop())||0;res.json({ok:true,totalUsers:users?.total||list.length,activeUsers,totalChats,databaseConnected:true});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.get('/api/owner/users',requireSignedIn,requireOwner,async(req,res)=>{try{const page=Math.max(1,Number(req.query.page)||1);const {data}=await adminRequest('/auth/v1/admin/users?page='+page+'&per_page=100');const users=(data?.users||[]).map(u=>({id:u.id,email:u.email,created_at:u.created_at,last_sign_in_at:u.last_sign_in_at}));res.json({ok:true,users,total:data?.total||users.length,page});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.get('/api/owner/chats',requireSignedIn,requireOwner,async(_req,res)=>{try{const {data}=await adminRequest('/rest/v1/chat_messages?select=user_email,chat_id,role,content,created_at&order=created_at.desc&limit=200');res.json({ok:true,messages:data||[]});}catch(e){res.status(503).json({ok:false,error:e.message});}});
+app.use((req,res)=>req.path.startsWith('/api/')?res.status(404).json({ok:false,error:'API route not found.'}):res.status(404).send('Page not found.'));
+app.listen(PORT,()=>console.log('MUSAKI Artist Academy running on port '+PORT));

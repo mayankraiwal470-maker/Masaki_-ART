@@ -1,4 +1,4 @@
-const CACHE='musaki-academy-v2';
+const CACHE='musaki-academy-v4';
 const CORE=['/','/index.html','/manifest.webmanifest','/icon.svg','/assets/wallpaper-aurora.svg','/assets/wallpaper-moon.svg','/assets/wallpaper-violet.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));

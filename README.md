@@ -1,49 +1,32 @@
-# MUSAKI Artist Academy — Updated Project
+# MUSAKI Artist Academy — v4
 
-Mobile-first art-learning website with dark/purple styling, responsive bottom navigation, Supabase authentication, lessons, AI chat, progress, artwork feedback, customization and server-verified Owner tools.
-
-## Included
-- Email/password sign-in and account creation with Supabase Auth.
-- Google sign-in button (enable Google provider and configure OAuth redirect URLs in Supabase first).
-- Password reset email flow.
-- Home, Lessons, Chat, Progress, Profile, Settings, Masagi Panel and Analytics screens.
-- General Settings: language, notifications and account shortcut.
-- Customize: dark/midnight/light themes, accent colors, built-in wallpapers and custom wallpaper upload. Phone photo picker is opened only by **Add / Change Wallpaper**.
-- AI lesson generation, art chat and artwork feedback (requires `OPENAI_API_KEY`).
-- Owner Settings / Masagi Panel are revealed only after server verification of `OWNER_EMAIL`; every `/api/owner/*` route independently enforces the Owner check.
-- User management (first 100 Auth users) and owner chat activity transcript (last 100 messages; optional DB sync).
-- PWA manifest, service worker and app icon.
-
-## Render deployment
+## Deploy on Render
 - Runtime: Node
-- Build: `npm install`
-- Start: `npm start`
-- Publish Directory: leave empty
+- Build command: `npm install`
+- Start command: `npm start`
+- Publish directory: leave blank.
 
-Set these Environment variables in Render. Never commit real keys:
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
-- `OWNER_EMAIL`
-- `OPENAI_API_KEY` (AI features)
-- `SUPABASE_SERVICE_ROLE_KEY` (user list and persistent Owner chat activity; keep secret)
+## Required Render Environment
+- `SUPABASE_URL` — Supabase project URL
+- `SUPABASE_ANON_KEY` — public anon/publishable key
+- `OWNER_EMAIL` — exact email address of the Owner Supabase account
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only secret, required for persistent chats, user management and database analytics
+- `OPENAI_API_KEY` — server-only key, required for AI chat, lessons and artwork feedback
 
 ## Supabase setup
-1. Enable Email provider and choose whether email confirmation is required.
-2. For Google sign-in, enable Google provider and set the authorized redirect URL to your deployed site URL (and localhost URL for development).
-3. To enable saved chat transcripts and Owner chat activity, run `supabase/schema.sql` in the Supabase SQL Editor, then add `SUPABASE_SERVICE_ROLE_KEY` to Render Environment. This key must remain server-side.
-4. Set `OWNER_EMAIL` to the exact email used by the Owner's Supabase account.
+1. Enable Email authentication. Enable Google provider only after setting up OAuth credentials in Supabase.
+2. Add your deployed Render URL to Supabase Auth URL Configuration and Google redirect allow-list if using Google.
+3. Run `supabase/schema.sql` in Supabase SQL Editor.
+4. Set the environment variables in Render. Never put service-role or OpenAI keys in the HTML or GitHub.
 
-## Important notes
-- Appearance, profile display name, lesson progress and the full chat list are currently stored in the user's browser on that device. AI chat transcripts are additionally saved server-side only when the service-role key and SQL table are configured.
-- Owner chat activity shows the last 100 AI chat exchanges saved after the SQL setup; it does not backfill older local-only chats.
-- Service metrics reset when the server restarts. They are operational counters, not a lifetime visitor count.
-- User management lists up to the first 100 Supabase Auth users and does not expose destructive account actions.
-- AI features are unavailable until an OpenAI API key is configured.
-- Requires Node.js 18+.
+## Included
+- Email/password sign-in, account creation, email confirmation support, Google OAuth and password reset.
+- Mobile-first Home, Lessons, Chat, Progress, Settings and Profile.
+- Settings contains General Settings, Customize and Owner Settings. Owner Settings is displayed only after server verification.
+- Customize supports themes, accent colors, built-in wallpapers and custom wallpaper upload. The device gallery is opened only after tapping Add / Change Wallpaper.
+- Chat conversations sync to Supabase when the service-role key and SQL table are configured. Without those settings, chats remain local to the device.
+- Owner panel provides user list, chat activity and database-backed analytics. Every owner API route verifies the signed-in user and OWNER_EMAIL on the server.
+- AI lessons, feedback and chat require OPENAI_API_KEY.
 
-## Run locally
-```bash
-npm install
-npm start
-```
-Open `http://localhost:3000`.
+## Local run
+`npm install` then `npm start`; open `http://localhost:3000`.
