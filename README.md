@@ -43,3 +43,7 @@ For AI chat, lesson generation and artwork feedback, set `OPENAI_API_KEY` on the
 ## Important setup note
 
 The website cannot authenticate real accounts, save cloud chats, or call AI until the Supabase and OpenAI environment values are configured. The health endpoint is `GET /api/health`.
+
+
+## Render deployment layout
+This project intentionally has no `public` directory. `index.html`, `app.js`, and `style.css` are in the project root, and `server.js` serves static files directly from that root. Set the Render Root Directory to the repository root and Start Command to `npm start`.
