@@ -1,53 +1,49 @@
-# MUSAKI Artist Academy — Release 2.0
+# MUSAKI Artist Academy — Updated Project
 
-A responsive, mobile-first art learning web app based on the MUSAKI Artist Academy UI showcase supplied with the project.
+Mobile-first art-learning website with dark/purple styling, responsive bottom navigation, Supabase authentication, lessons, AI chat, progress, artwork feedback, customization and server-verified Owner tools.
 
-## Included features
+## Included
+- Email/password sign-in and account creation with Supabase Auth.
+- Google sign-in button (enable Google provider and configure OAuth redirect URLs in Supabase first).
+- Password reset email flow.
+- Home, Lessons, Chat, Progress, Profile, Settings, Masagi Panel and Analytics screens.
+- General Settings: language, notifications and account shortcut.
+- Customize: dark/midnight/light themes, accent colors, built-in wallpapers and custom wallpaper upload. Phone photo picker is opened only by **Add / Change Wallpaper**.
+- AI lesson generation, art chat and artwork feedback (requires `OPENAI_API_KEY`).
+- Owner Settings / Masagi Panel are revealed only after server verification of `OWNER_EMAIL`; every `/api/owner/*` route independently enforces the Owner check.
+- User management (first 100 Auth users) and owner chat activity transcript (last 100 messages; optional DB sync).
+- PWA manifest, service worker and app icon.
 
-- Supabase email/password sign-in and account creation.
-- Home dashboard, lessons, chat, progress, profile and settings navigation.
-- AI art chat, personalized lesson generation and artwork feedback (requires `OPENAI_API_KEY`).
-- General Settings: language preference, notification permission and account shortcut.
-- Customize: dark/midnight/light themes, accent colors, built-in wallpapers and user wallpaper upload. The wallpaper gallery remains hidden until **Add / Change Wallpaper** is pressed.
-- Owner Settings, Masagi Panel and Website Analytics are shown only after the server verifies the signed-in user's email against `OWNER_EMAIL`.
-- Server-side owner analytics endpoint and optional Supabase Admin user-list endpoint.
-- PWA manifest, service worker and installable icon.
-
-## Deploy on Render
-
-Create or update a Render **Web Service** for this repository:
-
+## Render deployment
 - Runtime: Node
-- Build command: `npm install`
-- Start command: `npm start`
-- Do not set a Publish Directory.
+- Build: `npm install`
+- Start: `npm start`
+- Publish Directory: leave empty
 
-Add these environment variables in Render (never commit real secrets):
-
+Set these Environment variables in Render. Never commit real keys:
 - `SUPABASE_URL`
 - `SUPABASE_ANON_KEY`
-- `OWNER_EMAIL` — the exact email address of the Owner account
-- `OPENAI_API_KEY` — enables AI chat, lesson generation and image feedback
-- `SUPABASE_SERVICE_ROLE_KEY` — optional; enables the server-side Owner user-list endpoint. Keep this secret server-side only.
+- `OWNER_EMAIL`
+- `OPENAI_API_KEY` (AI features)
+- `SUPABASE_SERVICE_ROLE_KEY` (user list and persistent Owner chat activity; keep secret)
 
-The Supabase anon key is public by design; the service-role key and OpenAI key must never be placed in browser code.
+## Supabase setup
+1. Enable Email provider and choose whether email confirmation is required.
+2. For Google sign-in, enable Google provider and set the authorized redirect URL to your deployed site URL (and localhost URL for development).
+3. To enable saved chat transcripts and Owner chat activity, run `supabase/schema.sql` in the Supabase SQL Editor, then add `SUPABASE_SERVICE_ROLE_KEY` to Render Environment. This key must remain server-side.
+4. Set `OWNER_EMAIL` to the exact email used by the Owner's Supabase account.
 
-## Important behavior and limitations
+## Important notes
+- Appearance, profile display name, lesson progress and the full chat list are currently stored in the user's browser on that device. AI chat transcripts are additionally saved server-side only when the service-role key and SQL table are configured.
+- Owner chat activity shows the last 100 AI chat exchanges saved after the SQL setup; it does not backfill older local-only chats.
+- Service metrics reset when the server restarts. They are operational counters, not a lifetime visitor count.
+- User management lists up to the first 100 Supabase Auth users and does not expose destructive account actions.
+- AI features are unavailable until an OpenAI API key is configured.
+- Requires Node.js 18+.
 
-- Owner authorization is enforced by the Express server on each `/api/owner/*` route; hiding Owner navigation is only a visual convenience.
-- The browser stores chat history, profile display name, progress and appearance preferences in local storage on that device. They are not synced between devices.
-- Analytics counters are in-memory process metrics and reset whenever the Render service restarts. They are not lifetime user/visitor counts.
-- User administration endpoint lists the first 100 Supabase Auth users when the service-role key is configured. It does not expose destructive account actions.
-- The UI showcase is included under `docs/design-reference.png` as a design reference, not as a live page.
-- Third-party Supabase JS is loaded from jsDelivr; sign-in requires network access to that library and your Supabase project.
-
-## Local run
-
-Requires Node.js 18+.
-
+## Run locally
 ```bash
 npm install
 npm start
 ```
-
 Open `http://localhost:3000`.

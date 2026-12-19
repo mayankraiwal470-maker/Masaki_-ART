@@ -1,10 +1,18 @@
 {
   "name": "musaki-artist-academy",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "MUSAKI Artist Academy — responsive art learning platform with authentication, chat, customization and secure owner tools.",
+  "description": "MUSAKI Artist Academy \u2014 responsive art learning platform with authentication, chat, customization and secure owner tools.",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node server.js", "check": "node --check server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.21.2" }
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
 }

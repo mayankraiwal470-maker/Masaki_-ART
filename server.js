@@ -49,6 +49,16 @@ async function openAI(input, instructions, options = {}) {
   return text;
 }
 function imageContent(image) { return typeof image === 'string' && /^data:image\/(png|jpeg|jpg|webp);base64,/.test(image) ? [{ type: 'input_image', image_url: image }] : []; }
+async function supabaseAdmin(pathname, options = {}) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured on the server.');
+  const base = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+  if (!base) throw new Error('SUPABASE_URL is not configured.');
+  const response = await fetch(base + pathname, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error || data.hint || 'Supabase data request failed.');
+  return data;
+}
 app.get('/api/owner/me', requireSignedIn, requireOwner, (req, res) => res.json({ ok: true, user: { id: req.user.id, email: req.user.email } }));
 app.post('/api/chat', requireSignedIn, async (req, res) => {
   try {
@@ -57,6 +67,11 @@ app.post('/api/chat', requireSignedIn, async (req, res) => {
     if (!message || message.length > 6000) return res.status(400).json({ ok: false, error: 'Enter a message under 6,000 characters.' });
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 3000) })) : [];
     const reply = await openAI(history.length ? history : message, 'You are MUSAKI Artist Academy, a patient and encouraging art teacher. Help with drawing, painting, composition, color theory, materials and creative practice. Give clear, practical answers. Reply in the language used by the learner. Do not claim to see an image unless one is provided.', { max_output_tokens: 900 });
+    // Best-effort persistent transcript. The AI reply still works if optional DB sync is not configured.
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try { await supabaseAdmin('/rest/v1/chat_messages', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ user_id: req.user.id, user_email: req.user.email || null, role: 'user', content: message }, { user_id: req.user.id, user_email: req.user.email || null, role: 'assistant', content: reply }]) }); }
+      catch (dbError) { console.error('Chat transcript persistence:', dbError.message); }
+    }
     res.json({ ok: true, reply });
   } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
 });
@@ -88,6 +103,12 @@ app.get('/api/owner/users', requireSignedIn, requireOwner, async (_req, res) => 
     const r = await fetch(process.env.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/admin/users?page=1&per_page=100', { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } });
     const d = await r.json(); if (!r.ok) throw new Error(d.msg || d.message || 'Could not load users.');
     res.json({ ok: true, users: (d.users || []).map(u => ({ id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at })) });
+  } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
+});
+app.get('/api/owner/chats', requireSignedIn, requireOwner, async (_req, res) => {
+  try {
+    const messages = await supabaseAdmin('/rest/v1/chat_messages?select=user_email,role,content,created_at&order=created_at.desc&limit=100');
+    res.json({ ok: true, messages });
   } catch (e) { res.status(503).json({ ok: false, error: e.message }); }
 });
 app.use((req, res) => req.path.startsWith('/api/') ? res.status(404).json({ ok: false, error: 'API route not found.' }) : res.status(404).send('Page not found.'));
