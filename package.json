@@ -1,17 +1,8 @@
 {
-  "name": "musaki-artist-academy",
-  "version": "4.0.0",
+  "name": "musaki-artist-academy-new",
+  "version": "1.0.0",
   "private": true,
-  "description": "MUSAKI Artist Academy",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "dependencies": {
-    "express": "^4.21.2"
-  }
+  "description": "Fresh rebuild of MUSAKI Artist Academy",
+  "scripts": {"start": "node server.js", "check": "node --check server.js"},
+  "engines": {"node": ">=18"}
 }

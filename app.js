@@ -1,62 +1,30 @@
-// Fill these public Supabase values after creating your project. The anon key is designed for browser use;
-// never put a service-role key in this file.
-const SUPABASE_URL = "";
-const SUPABASE_ANON_KEY = "";
-const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
-const sb = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-const $ = id => document.getElementById(id);
-const panels = ["authPanel","accountPanel","settingsPanel","chatPanel","ownerPanel"];
-let currentUser = null;
-
-function show(id) { panels.forEach(p => $(p).classList.add("hidden")); $(id).classList.remove("hidden"); }
-function status(id, msg) { $(id).textContent = msg; }
-function token() { return sb?.auth.getSession().then(x => x.data.session?.access_token); }
-async function api(url, options={}) {
-  const accessToken = await token();
-  const response = await fetch(url,{...options,headers:{"Content-Type":"application/json",...(accessToken?{Authorization:`Bearer ${accessToken}`}:{}) ,...(options.headers||{})}});
-  const data = await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error || "Request failed");
-  return data;
-}
-async function checkOwner(user) {
-  $("masagiSetting").classList.add("hidden");
-  $("analyticsSetting").classList.add("hidden");
-  if (!user) return;
-  try {
-    await api("/api/owner/check");
-    $("masagiSetting").classList.remove("hidden");
-    $("analyticsSetting").classList.remove("hidden");
-  } catch (_) { /* non-owner: keep both controls hidden */ }
-}
-function paintAccount(user) {
-  currentUser=user;
-  if(user){$("accountEmail").textContent=user.email||"";$("accountPanel").classList.remove("hidden");$("chatPanel").classList.remove("hidden");}
-  else {$("accountPanel").classList.add("hidden");$("chatPanel").classList.add("hidden");}
-  document.querySelectorAll(".lock").forEach(x=>x.classList.toggle("hidden",!user));
-}
-async function syncPresence(){if(currentUser)try{await api("/api/presence",{method:"POST",body:"{}"});}catch(e){console.warn(e.message);}}
-$("navHome").onclick=()=>{panels.forEach(p=>$(p).classList.add("hidden"));document.querySelector(".hero").scrollIntoView({behavior:"smooth"});};
-$("navChat").onclick=()=>{if(!currentUser){show("authPanel");status("authStatus","Sign in to use Academy Chat.");return;}show("chatPanel");loadChat();};
-$("navSettings").onclick=()=>show("settingsPanel");
-$("navAccount").onclick=()=>{if(currentUser)show("accountPanel");else show("authPanel");};
-$("showLogin").onclick=()=>show("authPanel");
-$("showSettings").onclick=()=>show("settingsPanel");
-$("googleLogin").onclick=async()=>{if(!sb)return status("authStatus","Add Supabase URL and anon key in public/app.js first.");const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin}});if(error)status("authStatus",error.message);};
-$("emailLogin").onclick=async()=>{if(!sb)return status("authStatus","Supabase setup is required. See README.");const {data,error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)status("authStatus",error.message);else{paintAccount(data.user);show("accountPanel");await syncPresence();}};
-$("signup").onclick=async()=>{if(!sb)return status("authStatus","Supabase setup is required. See README.");const {error}=await sb.auth.signUp({email:$("email").value,password:$("password").value,options:{emailRedirectTo:location.origin}});status("authStatus",error?error.message:"Check your email to confirm your account.");};
-$("forgot").onclick=async()=>{if(!sb)return status("authStatus","Supabase setup is required.");const {error}=await sb.auth.resetPasswordForEmail($("email").value,{redirectTo:location.origin});status("authStatus",error?error.message:"If the address is registered, a reset email will arrive.");};
-$("logout").onclick=async()=>{await sb?.auth.signOut();paintAccount(null);show("authPanel");};
-$("chooseWallpaper").onclick=()=>$("wallpaperPicker").click();
-$("wallpaperPicker").onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/"))return status("wallpaperStatus","Please choose an image.");const reader=new FileReader();reader.onload=()=>{document.body.style.backgroundImage=`url("${reader.result}")`;localStorage.setItem("musaki-wallpaper",reader.result);status("wallpaperStatus","Wallpaper applied on this device.");};reader.readAsDataURL(file);};
-$("removeWallpaper").onclick=()=>{document.body.style.backgroundImage="";localStorage.removeItem("musaki-wallpaper");$("wallpaperPicker").value="";status("wallpaperStatus","Default black background restored.");};
-const saved=localStorage.getItem("musaki-wallpaper");if(saved)document.body.style.backgroundImage=`url("${saved}")`;
-async function loadChat(){try{const data=await api("/api/chat");$("messages").innerHTML="";data.messages.forEach(m=>{const div=document.createElement("div");div.className="msg";const b=document.createElement("b");b.textContent=m.email||"Member";const p=document.createElement("p");p.textContent=m.message;div.append(b,p);$("messages").append(div);});$("messages").scrollTop=$("messages").scrollHeight;}catch(e){status("chatStatus",e.message);}}
-$("refreshChat").onclick=loadChat;\n$("openMasagi").onclick=loadOwner;\n$("openAnalytics").onclick=loadOwner;
-$("sendChat").onclick=async()=>{try{await api("/api/chat",{method:"POST",body:JSON.stringify({message:$("chatInput").value})});$("chatInput").value="";await loadChat();}catch(e){status("chatStatus",e.message);}};
-async function loadOwner(){show("ownerPanel");try{const d=await api("/api/owner/analytics");$("totalSeen").textContent=d.totalSeen;$("activeNow").textContent=d.activeNow;$("userList").innerHTML="";d.users.slice(0,30).forEach(u=>{const p=document.createElement("p");p.textContent=`${u.email||"Unknown"} · ${new Date(u.last_seen).toLocaleString()}`;$("userList").append(p);});}catch(e){status("ownerStatus",e.message);}}
-$("menuBtn").onclick=()=>{if(!currentUser)show("authPanel");else{show("settingsPanel");loadChat();}};
-if(sb){sb.auth.getSession().then(({data})=>{paintAccount(data.session?.user||null);if(data.session?.user)syncPresence();});sb.auth.onAuthStateChange((_event,session)=>{paintAccount(session?.user||null);if(session?.user)syncPresence();});}
-else status("authStatus","Setup needed: add Supabase URL and anon key, then follow README.");
-// Owner dashboard is intentionally not linked as a public navigation item. It can be opened from
-// the signed-in owner session using the Masagi Panel entry after your deployment is configured.
-window.openMasagiPanel=loadOwner;
+'use strict';
+const $=id=>document.getElementById(id);let sb=null,authMode='login',currentChat=crypto.randomUUID(),history=[],user=null;
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)};
+async function api(path,options={}){const session=(await sb.auth.getSession()).data.session;const headers={'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})};const r=await fetch(path,{...options,headers:{...headers,...options.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed ('+r.status+')');return d;}
+function showPage(name){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));$('pageTitle').textContent=({home:'Welcome back',lessons:'AI Art Lessons',chat:'Artist Chat',feedback:'Artwork Feedback',library:'Art Library',settings:'Settings',owner:'Masagi Panel'})[name]||name;$('crumb').textContent=name==='home'?'YOUR CREATIVE SPACE':'MUSAKI / '+name.toUpperCase();if(name==='owner')loadStats('mainStats');if(name==='chat')loadChats();}
+function notifyError(e){toast(e.message||String(e));}
+async function boot(){try{const c=await fetch('/api/config').then(r=>r.json());if(!c.supabaseUrl||!c.supabaseAnonKey){$('connection').textContent='Setup required';$('authMsg').textContent='Supabase settings are missing. Configure the server environment first.';return;}if(!window.supabase){$('authMsg').textContent='Could not load sign-in service. Check internet and refresh.';return;}sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey);sb.auth.onAuthStateChange((_event,session)=>{queueMicrotask(()=>session?enter(session.user):leave());});const {data}=await sb.auth.getSession();if(data.session)await enter(data.session.user);$('connection').textContent='Secure connection';}catch(e){$('connection').textContent='Connection issue';$('authMsg').textContent=e.message;}}
+function leave(){$('app').classList.add('hidden');$('auth').classList.remove('hidden');}
+async function enter(u){user=u;$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('sideEmail').textContent=u.email||'Artist';$('avatar').textContent=(u.email||'A')[0].toUpperCase();$('connection').textContent='Signed in';try{await api('/api/me');let isOwner=false;try{await api('/api/owner/analytics');isOwner=true;}catch{}document.querySelectorAll('.owner-only').forEach(el=>el.classList.toggle('hidden',!isOwner));if(isOwner)await loadStats('ownerStats');}catch(e){toast(e.message);}showPage('home');}
+document.querySelectorAll('[data-auth]').forEach(b=>b.onclick=()=>{authMode=b.dataset.auth;document.querySelectorAll('[data-auth]').forEach(x=>x.classList.toggle('active',x===b));$('authSubmit').textContent=authMode==='login'?'Log in':'Create account';$('password').autocomplete=authMode==='login'?'current-password':'new-password';$('authMsg').textContent='';});
+$('authForm').onsubmit=async e=>{e.preventDefault();if(!sb)return;const email=$('email').value.trim(),password=$('password').value;$('authSubmit').disabled=true;try{const result=authMode==='login'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){$('authMsg').textContent='Account created. Check your email to confirm, then log in.';}else if(result.data.user)await enter(result.data.user);}catch(e){$('authMsg').textContent=e.message;}finally{$('authSubmit').disabled=false;};};
+$('forgot').onclick=async()=>{if(!sb)return;const email=$('email').value.trim();if(!email){$('authMsg').textContent='Enter your email address first.';return;}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});$('authMsg').textContent=error?error.message:'Password reset email sent.';};
+$('logout').onclick=async()=>{await sb.auth.signOut();leave();};
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));
+document.querySelectorAll('[data-setting]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-setting]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.setting-page').forEach(x=>x.classList.toggle('active',x.id==='setting-'+b.dataset.setting));if(b.dataset.setting==='owner')loadStats('ownerStats');});
+$('saveGeneral').onclick=()=>{localStorage.setItem('musaki-name',$('displayName').value);localStorage.setItem('musaki-language',$('appLanguage').value);$('generalMsg').textContent='Settings saved on this device.';};$('displayName').value=localStorage.getItem('musaki-name')||'';$('appLanguage').value=localStorage.getItem('musaki-language')||'English';
+$('themeSelect').onchange=e=>{document.body.classList.toggle('light',e.target.value==='light');localStorage.setItem('musaki-theme',e.target.value);};$('accentSelect').onchange=e=>{document.body.classList.remove('accent-blue','accent-rose','accent-mint');if(e.target.value!=='violet')document.body.classList.add('accent-'+e.target.value);localStorage.setItem('musaki-accent',e.target.value);};
+function applyPrefs(){const theme=localStorage.getItem('musaki-theme')||'dark',accent=localStorage.getItem('musaki-accent')||'violet';$('themeSelect').value=theme;$('accentSelect').value=accent;document.body.classList.toggle('light',theme==='light');if(accent!=='violet')document.body.classList.add('accent-'+accent);const wall=localStorage.getItem('musaki-wall');if(wall){document.querySelectorAll('[data-wall]').forEach(b=>b.classList.toggle('selected',b.dataset.wall===wall));if(wall.startsWith('data:'))document.querySelector('.hero').style.backgroundImage=`linear-gradient(#17151dcc,#17151dcc),url("${wall}")`;else document.querySelector('.hero').dataset.wall=wall;}}
+document.querySelectorAll('[data-wall]').forEach(b=>b.onclick=()=>{localStorage.setItem('musaki-wall',b.dataset.wall);document.querySelectorAll('[data-wall]').forEach(x=>x.classList.toggle('selected',x===b));document.querySelector('.hero').style.backgroundImage='';toast('Wallpaper selected.');});$('changeWallpaper').onclick=()=>$('wallpaperFile').click();$('wallpaperFile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>4*1024*1024){toast('Choose an image under 4 MB.');return;}const reader=new FileReader();reader.onload=()=>{localStorage.setItem('musaki-wall',reader.result);document.querySelector('.hero').style.backgroundImage=`linear-gradient(#17151dcc,#17151dcc),url("${reader.result}")`;toast('Wallpaper applied.');};reader.readAsDataURL(f);};applyPrefs();
+$('makeLesson').onclick=async()=>{const b=$('makeLesson');b.disabled=true;$('lessonResult').textContent='Preparing your lesson…';try{const d=await api('/api/lesson',{method:'POST',body:JSON.stringify({medium:$('medium').value,level:$('level').value,goal:$('goal').value,language:$('lessonLanguage').value})});$('lessonResult').textContent=d.lesson;}catch(e){$('lessonResult').textContent=e.message;}finally{b.disabled=false;}};
+$('getFeedback').onclick=async()=>{const b=$('getFeedback');b.disabled=true;$('feedbackResult').textContent='Preparing feedback…';try{const d=await api('/api/feedback',{method:'POST',body:JSON.stringify({medium:$('feedbackMedium').value,note:$('feedbackNote').value,language:$('feedbackLanguage').value})});$('feedbackResult').textContent=d.feedback;}catch(e){$('feedbackResult').textContent=e.message;}finally{b.disabled=false;}};
+function addMessage(role,text){const el=document.createElement('div');el.className='bubble '+role;el.textContent=text;$('messages').append(el);$('messages').scrollTop=$('messages').scrollHeight;}
+function newChat(){currentChat=crypto.randomUUID();history=[];$('messages').innerHTML='';addMessage('assistant','New conversation started. What would you like to learn?');} $('newChat').onclick=newChat;
+$('chatForm').onsubmit=async e=>{e.preventDefault();const input=$('chatInput'),message=input.value.trim();if(!message)return;input.value='';addMessage('user',message);history.push({role:'user',content:message});const pending=document.createElement('div');pending.className='bubble assistant';pending.textContent='Thinking…';$('messages').append(pending);try{const d=await api('/api/chat',{method:'POST',body:JSON.stringify({message,chatId:currentChat,history})});pending.textContent=d.reply;history.push({role:'assistant',content:d.reply});loadChats();}catch(e){pending.textContent=e.message;}};
+async function loadChats(){try{const d=await api('/api/chats');$('chatHistory').innerHTML='';if(!d.chats.length){$('chatHistory').innerHTML='<p class="muted tiny">No saved chats yet.</p>';return;}d.chats.forEach(c=>{const b=document.createElement('button');b.textContent=(c.preview||'Conversation').slice(0,52);b.onclick=async()=>{currentChat=c.id;$('messages').innerHTML='';try{const x=await api('/api/chats/'+encodeURIComponent(c.id));history=x.messages.map(m=>({role:m.role,content:m.content}));history.forEach(m=>addMessage(m.role,m.content));}catch(e){toast(e.message);}};$('chatHistory').append(b);});}catch(e){$('chatHistory').innerHTML='<p class="muted tiny">'+e.message+'</p>';}}
+async function loadStats(target){try{const d=await api('/api/owner/analytics');$(target).innerHTML=`<div><b>${d.totalUsers}</b><small>Total users</small></div><div><b>${d.activeUsers}</b><small>Active users (30d)</small></div><div><b>${d.totalMessages}</b><small>Chat messages</small></div>`;}catch(e){$(target).innerHTML='<p class="muted">'+e.message+'</p>';}}
+async function showUsers(target){try{const d=await api('/api/owner/users');const box=$(target);box.innerHTML='<h3>Registered users</h3>';d.users.forEach(u=>{const p=document.createElement('p');p.className='tiny';p.textContent=u.email+' · joined '+new Date(u.created_at).toLocaleDateString();box.append(p);});if(!d.users.length)box.textContent='No users found.';}catch(e){$(target).textContent=e.message;}}
+async function showOwnerChats(target){try{const d=await api('/api/owner/chats');const box=$(target);box.innerHTML='<h3>Recent chat activity</h3>';d.messages.forEach(m=>{const p=document.createElement('p');p.className='tiny';p.textContent=(m.user_email||'User')+' · '+m.role+': '+m.content.slice(0,180);box.append(p);});if(!d.messages.length)box.textContent='No chat activity found.';}catch(e){$(target).textContent=e.message;}}
+$('loadUsers').onclick=()=>showUsers('ownerResult');$('loadOwnerChats').onclick=()=>showOwnerChats('ownerResult');$('mainUsers').onclick=()=>showUsers('mainOwnerResult');$('mainChats').onclick=()=>showOwnerChats('mainOwnerResult');
+boot();
