@@ -1,20 +1,49 @@
-# Artist Academy
+# MUSAKI Artist Academy — Release 2.0
 
-A bilingual (Hindi/English) art-learning web app with reference-image upload, guided lessons, practice tracking, browser text-to-speech, and optional AI-powered lesson/feedback endpoints.
+A responsive, mobile-first art learning web app based on the MUSAKI Artist Academy UI showcase supplied with the project.
 
-## Project files
+## Included features
 
-All files are kept directly in the project root. **There is no `public` folder.**
+- Supabase email/password sign-in and account creation.
+- Home dashboard, lessons, chat, progress, profile and settings navigation.
+- AI art chat, personalized lesson generation and artwork feedback (requires `OPENAI_API_KEY`).
+- General Settings: language preference, notification permission and account shortcut.
+- Customize: dark/midnight/light themes, accent colors, built-in wallpapers and user wallpaper upload. The wallpaper gallery remains hidden until **Add / Change Wallpaper** is pressed.
+- Owner Settings, Masagi Panel and Website Analytics are shown only after the server verifies the signed-in user's email against `OWNER_EMAIL`.
+- Server-side owner analytics endpoint and optional Supabase Admin user-list endpoint.
+- PWA manifest, service worker and installable icon.
 
-- `index.html` — app interface
-- `manifest.webmanifest`, `icon.svg`, `sw.js` — install/PWA support
-- `server.js` — Express server and API routes
-- `package.json` — Node dependencies and start command
-- `.env.example` — example environment variable name only
+## Deploy on Render
 
-## Run locally
+Create or update a Render **Web Service** for this repository:
 
-Requires Node.js 18 or newer.
+- Runtime: Node
+- Build command: `npm install`
+- Start command: `npm start`
+- Do not set a Publish Directory.
+
+Add these environment variables in Render (never commit real secrets):
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `OWNER_EMAIL` — the exact email address of the Owner account
+- `OPENAI_API_KEY` — enables AI chat, lesson generation and image feedback
+- `SUPABASE_SERVICE_ROLE_KEY` — optional; enables the server-side Owner user-list endpoint. Keep this secret server-side only.
+
+The Supabase anon key is public by design; the service-role key and OpenAI key must never be placed in browser code.
+
+## Important behavior and limitations
+
+- Owner authorization is enforced by the Express server on each `/api/owner/*` route; hiding Owner navigation is only a visual convenience.
+- The browser stores chat history, profile display name, progress and appearance preferences in local storage on that device. They are not synced between devices.
+- Analytics counters are in-memory process metrics and reset whenever the Render service restarts. They are not lifetime user/visitor counts.
+- User administration endpoint lists the first 100 Supabase Auth users when the service-role key is configured. It does not expose destructive account actions.
+- The UI showcase is included under `docs/design-reference.png` as a design reference, not as a live page.
+- Third-party Supabase JS is loaded from jsDelivr; sign-in requires network access to that library and your Supabase project.
+
+## Local run
+
+Requires Node.js 18+.
 
 ```bash
 npm install
@@ -22,45 +51,3 @@ npm start
 ```
 
 Open `http://localhost:3000`.
-
-## Deploy on Render
-
-Create a **Web Service** connected to this GitHub repository:
-
-- Runtime: Node
-- Build Command: `npm install`
-- Start Command: `npm start`
-
-Do not set a Publish Directory. The app is served by `server.js`.
-
-## Optional AI features
-
-The app's image-analysis lesson and artwork-feedback endpoints need an `OPENAI_API_KEY` environment variable set in Render's Environment settings. Do not put the real key in `index.html`, GitHub, or any public file.
-
-Without that key, the app still opens and provides its guided lesson/self-review fallback; AI image analysis and AI feedback will not be active.
-
-## Uploading to GitHub from a phone
-
-1. Extract the ZIP file.
-2. Open the `artist-academy-project` folder.
-3. Upload the files **inside that folder** to the top level of your GitHub repository.
-4. Select all files, including `index.html`, `server.js`, `package.json`, `manifest.webmanifest`, `icon.svg`, `sw.js`, `README.md`, `.gitignore`, and `.env.example`.
-5. There is no `public` folder to upload.
-
-## Added in this update
-
-- Settings: General Settings, Customize (theme and accent color), and Owner Settings.
-- Owner-only controls: 5. Masagi Panel and 8. Website Analytics.
-- Owner access is verified on the server using the authenticated Supabase user and `OWNER_EMAIL`.
-- Background Wallpaper with Add / Change / Remove; Wallpaper Gallery remains locked until a wallpaper is saved.
-- Signed-in Artist Academy Chat.
-- Mobile-friendly section navigation.
-
-## Render environment variables
-
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
-- `OWNER_EMAIL` — exact email address of the Owner account
-- `OPENAI_API_KEY` — optional; enables AI lesson/chat/feedback generation
-
-Never put private API keys in `index.html` or GitHub. Analytics counters are in-memory and reset when the server restarts; they are not permanent historical analytics.
