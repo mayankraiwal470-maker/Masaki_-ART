@@ -35,6 +35,10 @@ function paintAccount(user) {
   document.querySelectorAll(".lock").forEach(x=>x.classList.toggle("hidden",!user));
 }
 async function syncPresence(){if(currentUser)try{await api("/api/presence",{method:"POST",body:"{}"});}catch(e){console.warn(e.message);}}
+$("navHome").onclick=()=>{panels.forEach(p=>$(p).classList.add("hidden"));document.querySelector(".hero").scrollIntoView({behavior:"smooth"});};
+$("navChat").onclick=()=>{if(!currentUser){show("authPanel");status("authStatus","Sign in to use Academy Chat.");return;}show("chatPanel");loadChat();};
+$("navSettings").onclick=()=>show("settingsPanel");
+$("navAccount").onclick=()=>{if(currentUser)show("accountPanel");else show("authPanel");};
 $("showLogin").onclick=()=>show("authPanel");
 $("showSettings").onclick=()=>show("settingsPanel");
 $("googleLogin").onclick=async()=>{if(!sb)return status("authStatus","Add Supabase URL and anon key in public/app.js first.");const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin}});if(error)status("authStatus",error.message);};
